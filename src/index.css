@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 0 0% 0%;
+  --foreground: 0 0% 96%;
+  --muted: 0 0% 8%;
+  --muted-foreground: 0 0% 55%;
+  --accent: 0 0% 12%;
+  --border: 0 0% 100% / 0.12;
+  --glass: 0 0% 100% / 0.04;
+  --glass-border: 0 0% 100% / 0.1;
+  --theme-bg: #000000;
+  --theme-accent: #d0d0d0;
+  --theme-scrollbar: hsla(0, 0%, 100%, 0.2);
+  --theme-scrollbar-hover: hsla(0, 0%, 100%, 0.32);
+}
+
+html,
+body,
+#root {
+  height: 100dvh;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--theme-bg);
+  color: hsl(var(--foreground));
+  -webkit-font-smoothing: antialiased;
+}
+
+.shell-bar {
+  background: #0000008c;
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  color: #ffffffe0;
+}
+
+.glass {
+  background: hsl(var(--glass));
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid hsl(var(--glass-border));
+}
+
+.glass-heavy {
+  background: #dbe6f012;
+  backdrop-filter: blur(48px) saturate(1.55);
+  -webkit-backdrop-filter: blur(48px) saturate(1.55);
+  border: 1px solid hsl(210 40% 95% / 0.1);
+  box-shadow: 0 8px 28px #0000002e, inset 0 1px #ffffff14;
+}
+
+.nt-search {
+  background: #dbe6f00f;
+  backdrop-filter: blur(40px) saturate(1.5);
+  -webkit-backdrop-filter: blur(40px) saturate(1.5);
+  border: 1px solid hsl(0 0% 100% / 0.08);
+  box-shadow: 0 8px 24px #00000029, inset 0 1px #ffffff0f;
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.hub-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--theme-scrollbar) transparent;
+}
+.hub-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.hub-scroll::-webkit-scrollbar-thumb {
+  background: var(--theme-scrollbar);
+  border-radius: 999px;
+}
+.hub-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--theme-scrollbar-hover);
+}
