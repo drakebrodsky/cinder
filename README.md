@@ -37,7 +37,7 @@
 ### Local Development
 
 ```bash
-git clone [https://github.com/drakebrodsky/cinder.git](https://github.com/drakebrodsky/cinder.git)
+git clone https://github.com/drakebrodsky/cinder.git
 cd cinder
 npm install
 npm run build
