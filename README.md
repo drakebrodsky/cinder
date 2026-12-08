@@ -10,6 +10,10 @@
 [![Node.js](https://img.shields.io/badge/Node.js-20+-111111?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-111111?style=flat-square)](LICENSE)
 
+<br>
+
+![cinder Start Hub](assets/cinder-home.png)
+
 </div>
 
 ---
@@ -33,9 +37,8 @@
 ### Local Development
 
 ```bash
-git clone https://github.com/drakebrodsky/cinder.git
+git clone [https://github.com/drakebrodsky/cinder.git](https://github.com/drakebrodsky/cinder.git)
 cd cinder
 npm install
 npm run build
 npm start
-```
