@@ -3,6 +3,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import wisp from "wisp-server-node";
+import { uvPath } from "@titaniumnetwork-dev/ultraviolet";
+import { baremuxPath } from "@mercuryworkshop/bare-mux/node";
+import { epoxyPath } from "@mercuryworkshop/epoxy-transport";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -14,7 +17,14 @@ app.use((req, res, next) => {
   next();
 });
 
-// Live search suggestions for the omnibar
+// Proxy static assets (custom uv.config.js overrides the default)
+const publicPath = path.resolve(__dirname, "../public");
+app.get("/uv/uv.config.js", (_, res) => res.sendFile(path.join(publicPath, "uv.config.js")));
+app.use("/uv/", express.static(uvPath));
+app.use("/baremux/", express.static(baremuxPath));
+app.use("/epoxy/", express.static(epoxyPath));
+
+// Live search suggestions
 app.get("/api/search/suggest", async (req, res) => {
   const q = String(req.query.q || "").trim().slice(0, 80);
   if (!q) return res.json({ suggestions: [] });
@@ -33,7 +43,7 @@ app.get("/api/search/suggest", async (req, res) => {
   }
 });
 
-// Serve production build
+// Serve built frontend
 const distPath = path.resolve(__dirname, "../dist");
 app.use(express.static(distPath));
 app.get("*", (_, res) => {
@@ -51,5 +61,5 @@ server.on("upgrade", (req, socket, head) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
+  console.log(`Cinder running at http://localhost:${PORT}`);
 });

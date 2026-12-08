@@ -1,5 +1,5 @@
 {
-  "name": "cinder",
+  "name": "vesper",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -11,6 +11,7 @@
   "dependencies": {
     "@mercuryworkshop/bare-mux": "^2.1.7",
     "@mercuryworkshop/epoxy-transport": "^2.1.27",
+    "@titaniumnetwork-dev/ultraviolet": "^3.2.10",
     "clsx": "^2.1.1",
     "express": "^4.21.1",
     "framer-motion": "^11.11.17",
