@@ -1,0 +1,101 @@
+import { motion, AnimatePresence, Reorder } from "framer-motion";
+import { Plus, X } from "lucide-react";
+
+export default function HorizontalTabBar({
+  pinnedTabs,
+  unpinnedTabs,
+  activeTabId,
+  onSelect,
+  onClose,
+  onReorder,
+  onAddTab,
+}) {
+  const allTabs = [...pinnedTabs, ...unpinnedTabs];
+  const ids = allTabs.map((t) => t.id);
+
+  return (
+    <div className="shell-bar shrink-0 flex items-end gap-1 px-2 pt-1.5 min-h-[40px] border-b border-white/[0.08] overflow-x-auto scrollbar-none">
+      <Reorder.Group
+        as="div"
+        axis="x"
+        values={ids}
+        onReorder={onReorder}
+        className="flex items-end flex-1 min-w-0 gap-1 overflow-x-auto scrollbar-none"
+      >
+        <AnimatePresence mode="popLayout">
+          {allTabs.map((tab) => {
+            const isActive = tab.id === activeTabId;
+            const isInternal = !tab.url || tab.url.startsWith("cinder://");
+            const showFavicon = !isInternal && !!tab.favicon;
+            const label = tab.title || "Home";
+
+            return (
+              <Reorder.Item
+                key={tab.id}
+                value={tab.id}
+                as="div"
+                className="list-none shrink-0"
+              >
+                <motion.button
+                  type="button"
+                  onClick={() => onSelect(tab.id)}
+                  title={label}
+                  className={`group relative flex items-center gap-2 h-[34px] pl-3 pr-2 rounded-t-xl cursor-grab active:cursor-grabbing transition-colors ${
+                    isActive
+                      ? "bg-white/[0.1] text-white"
+                      : "bg-transparent text-white/65 hover:bg-white/[0.05] hover:text-white/90"
+                  }`}
+                  style={{ width: "clamp(120px, 16vw, 210px)" }}
+                >
+                  {showFavicon ? (
+                    <img
+                      src={tab.favicon}
+                      alt=""
+                      className="w-4 h-4 rounded-sm object-contain shrink-0 pointer-events-none"
+                      draggable={false}
+                    />
+                  ) : (
+                    <span className="w-4 h-4 rounded-sm bg-white/10 text-[9px] font-bold flex items-center justify-center shrink-0 pointer-events-none">
+                      {label[0]?.toUpperCase()}
+                    </span>
+                  )}
+                  <span className="text-[12px] truncate font-medium flex-1 text-left pointer-events-none">
+                    {label}
+                  </span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onClose(tab.id);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.stopPropagation();
+                        onClose(tab.id);
+                      }
+                    }}
+                    className={`p-0.5 rounded-full hover:bg-white/15 transition-opacity ${
+                      isActive ? "opacity-70 hover:opacity-100" : "opacity-0 group-hover:opacity-60"
+                    }`}
+                  >
+                    <X size={12} />
+                  </span>
+                </motion.button>
+              </Reorder.Item>
+            );
+          })}
+        </AnimatePresence>
+      </Reorder.Group>
+
+      <button
+        type="button"
+        onClick={() => onAddTab()}
+        title="New tab"
+        className="shrink-0 w-7 h-7 mb-1 rounded-full flex items-center justify-center text-white/70 hover:bg-white/10 hover:text-white transition-colors"
+      >
+        <Plus size={15} />
+      </button>
+    </div>
+  );
+}
