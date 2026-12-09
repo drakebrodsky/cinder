@@ -2,22 +2,23 @@ import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Trash2, Plus } from "lucide-react";
 import { useTabs, getFavicon } from "./hooks/useTabs";
-import { initProxy, encodeProxyUrl } from "./proxy";
+import { initProxy, reloadProxy, encodeProxyUrl } from "./proxy";
 import { applyThemeToDom, getActiveTheme } from "./themes";
 import Sidebar from "./components/Sidebar";
 import HorizontalTabBar from "./components/HorizontalTabBar";
 import AddressBar from "./components/AddressBar";
 import StartHub from "./components/StartHub";
 import SettingsPage from "./components/SettingsPage";
+import ExtensionsPage, { injectUserscriptsIntoFrame } from "./components/ExtensionsPage";
 import InspectDrawer from "./components/InspectDrawer";
 import DebugHud from "./components/DebugHud";
+import CommandPalette from "./components/CommandPalette";
 
 const EASE = [0.22, 1, 0.36, 1];
 
 function InternalPage({ url, onNavigate }) {
-  if (url === "cinder://settings") {
-    return <SettingsPage />;
-  }
+  if (url === "cinder://settings") return <SettingsPage />;
+  if (url === "cinder://extensions") return <ExtensionsPage />;
 
   if (url === "cinder://bookmarks") {
     const [bookmarks, setBookmarks] = useState(() => {
@@ -121,17 +122,14 @@ function InternalPage({ url, onNavigate }) {
   return <StartHub onNavigate={onNavigate} />;
 }
 
-function TabViewport({ tab, isVisible, onNavigate, reloadKey, proxyReady }) {
+function TabViewport({ tab, isVisible, onNavigate, reloadCount, proxyReady }) {
   const isInternal = !tab.url || tab.url.startsWith("cinder://");
   const frameSrc = isInternal ? "" : encodeProxyUrl(tab.url);
 
   return (
     <motion.div
       initial={false}
-      animate={{
-        opacity: isVisible ? 1 : 0,
-        scale: isVisible ? 1 : 0.992,
-      }}
+      animate={{ opacity: isVisible ? 1 : 0, scale: isVisible ? 1 : 0.992 }}
       transition={{ duration: 0.18, ease: EASE }}
       className="absolute inset-0"
       style={{
@@ -158,7 +156,13 @@ function TabViewport({ tab, isVisible, onNavigate, reloadKey, proxyReady }) {
           Starting proxy...
         </div>
       ) : (
-        <iframe key={`${tab.id}-${reloadKey}`} src={frameSrc} title={tab.title} className="w-full h-full border-none bg-white" />
+        <iframe
+          key={`${tab.id}-${reloadCount}`}
+          src={frameSrc}
+          title={tab.title}
+          onLoad={(e) => injectUserscriptsIntoFrame(e.currentTarget)}
+          className="w-full h-full border-none bg-white"
+        />
       )}
     </motion.div>
   );
@@ -167,9 +171,10 @@ function TabViewport({ tab, isVisible, onNavigate, reloadKey, proxyReady }) {
 export default function App() {
   const browser = useTabs();
   const [zoom, setZoom] = useState(100);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [tabReloads, setTabReloads] = useState({});
   const [proxyReady, setProxyReady] = useState(false);
   const [inspectOpen, setInspectOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [theme, setTheme] = useState(() => applyThemeToDom());
   const [horizontalTabs, setHorizontalTabs] = useState(() => localStorage.getItem("horizontalTabs") === "true");
   const [debugHud, setDebugHud] = useState(() => localStorage.getItem("debugHud") === "true");
@@ -191,7 +196,10 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "F11") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      } else if (e.key === "F11") {
         e.preventDefault();
         if (document.fullscreenElement) document.exitFullscreen();
         else contentRef.current?.requestFullscreen().catch(() => {});
@@ -204,6 +212,13 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const handleReload = async () => {
+    const targetId = browser.focusedTab?.id;
+    if (!targetId) return;
+    await reloadProxy();
+    setTabReloads((prev) => ({ ...prev, [targetId]: (prev[targetId] || 0) + 1 }));
+  };
+
   const toggleFullscreen = () => {
     if (!contentRef.current) return;
     if (document.fullscreenElement) document.exitFullscreen();
@@ -214,31 +229,16 @@ export default function App() {
 
   return (
     <div className="h-[100dvh] w-full flex overflow-hidden cinder-backdrop text-white relative">
-      {/* Ambient Drifting Aurora Orbs */}
       {theme.ambientAurora && !theme.wallpaper && (
         <div aria-hidden="true" className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-          <div
-            className="cinder-aurora-1 absolute -top-32 left-1/4 w-[520px] h-[520px] rounded-full blur-[130px] opacity-20"
-            style={{ background: theme.accent }}
-          />
-          <div
-            className="cinder-aurora-2 absolute -bottom-40 right-1/4 w-[460px] h-[460px] rounded-full blur-[140px] opacity-15"
-            style={{ background: theme.accent }}
-          />
+          <div className="cinder-aurora-1 absolute -top-32 left-1/4 w-[520px] h-[520px] rounded-full blur-[130px] opacity-20" style={{ background: theme.accent }} />
+          <div className="cinder-aurora-2 absolute -bottom-40 right-1/4 w-[460px] h-[460px] rounded-full blur-[140px] opacity-15" style={{ background: theme.accent }} />
         </div>
       )}
 
-      {/* Optional Custom Wallpaper Layer */}
       {theme.wallpaper && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-0 pointer-events-none bg-cover bg-center transition-opacity duration-500"
-          style={{ backgroundImage: `url(${theme.wallpaper})` }}
-        >
-          <div
-            className="w-full h-full"
-            style={{ backgroundColor: `rgba(0, 0, 0, ${theme.wallpaperDim / 100})` }}
-          />
+        <div aria-hidden="true" className="fixed inset-0 z-0 pointer-events-none bg-cover bg-center transition-opacity duration-500" style={{ backgroundImage: `url(${theme.wallpaper})` }}>
+          <div className="w-full h-full" style={{ backgroundColor: `rgba(0, 0, 0, ${theme.wallpaperDim / 100})` }} />
         </div>
       )}
 
@@ -278,7 +278,7 @@ export default function App() {
             onNavigate={browser.navigate}
             onBack={browser.goBack}
             onForward={browser.goForward}
-            onReload={() => setReloadKey((k) => k + 1)}
+            onReload={handleReload}
             onNewTab={browser.addTab}
             onCloseTab={() => browser.focusedTab && browser.closeTab(browser.focusedTab.id)}
             onCloseAllTabs={browser.closeAllTabs}
@@ -291,13 +291,16 @@ export default function App() {
           />
 
           <div ref={contentRef} className="flex-1 flex relative min-h-0 overflow-hidden bg-transparent">
-            <div
-              className="flex-1 relative min-w-0"
-              onMouseDown={() => browser.setFocusedPane("main")}
-              style={{ transform: zoom !== 100 ? `scale(${zoom / 100})` : undefined, transformOrigin: "top left" }}
-            >
+            <div className="flex-1 relative min-w-0" onMouseDown={() => browser.setFocusedPane("main")} style={{ transform: zoom !== 100 ? `scale(${zoom / 100})` : undefined, transformOrigin: "top left" }}>
               {mainTabs.map((t) => (
-                <TabViewport key={t.id} tab={t} isVisible={browser.activeTab?.id === t.id} onNavigate={browser.navigate} reloadKey={reloadKey} proxyReady={proxyReady} />
+                <TabViewport
+                  key={t.id}
+                  tab={t}
+                  isVisible={browser.activeTab?.id === t.id}
+                  onNavigate={browser.navigate}
+                  reloadCount={tabReloads[t.id] || 0}
+                  proxyReady={proxyReady}
+                />
               ))}
             </div>
 
@@ -313,7 +316,13 @@ export default function App() {
                   style={{ borderColor: "var(--theme-border)" }}
                   onMouseDown={() => browser.setFocusedPane("split")}
                 >
-                  <TabViewport tab={browser.splitTab} isVisible={true} onNavigate={browser.navigate} reloadKey={reloadKey} proxyReady={proxyReady} />
+                  <TabViewport
+                    tab={browser.splitTab}
+                    isVisible={true}
+                    onNavigate={browser.navigate}
+                    reloadCount={tabReloads[browser.splitTab.id] || 0}
+                    proxyReady={proxyReady}
+                  />
                   <motion.button
                     whileHover={{ scale: 1.08 }}
                     whileTap={{ scale: 0.92 }}
@@ -329,6 +338,18 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        tabs={browser.tabs}
+        activeTabId={browser.focusedTabId}
+        onSelectTab={browser.selectTab}
+        onNavigate={browser.navigate}
+        onNewTab={browser.addTab}
+        onToggleSplit={browser.toggleSplit}
+        onInspect={() => setInspectOpen(true)}
+      />
 
       <InspectDrawer
         open={inspectOpen}

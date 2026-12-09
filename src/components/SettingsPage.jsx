@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Palette, Sliders, Image as ImageIcon, RotateCcw, Check } from "lucide-react";
+import { Palette, Sliders, Image as ImageIcon, RotateCcw, Check, Network } from "lucide-react";
 import { THEMES, getActiveTheme, applyThemeToDom } from "../themes";
+import { getDefaultWispUrl, applyProxyTransport } from "../proxy";
 
 const EASE = [0.22, 1, 0.36, 1];
 
@@ -42,6 +43,10 @@ export default function SettingsPage() {
   const [trackers, setTrackers] = useState(() => localStorage.getItem("stripTrackers") === "true");
   const [horiz, setHoriz] = useState(() => localStorage.getItem("horizontalTabs") === "true");
   const [hud, setHud] = useState(() => localStorage.getItem("debugHud") === "true");
+  const [restore, setRestore] = useState(() => localStorage.getItem("cinder-restore-session") !== "false");
+  const [wispUrl, setWispUrl] = useState(() => localStorage.getItem("cinder-wisp-url") || "");
+  const [transport, setTransport] = useState(() => localStorage.getItem("cinder-transport") || "epoxy");
+  const [proxyStatus, setProxyStatus] = useState("");
 
   const selectPreset = (id) => {
     localStorage.setItem("cinder-theme", id);
@@ -58,17 +63,19 @@ export default function SettingsPage() {
     setTheme(getActiveTheme());
   };
 
+  const saveNetwork = async () => {
+    if (wispUrl.trim()) localStorage.setItem("cinder-wisp-url", wispUrl.trim());
+    else localStorage.removeItem("cinder-wisp-url");
+    localStorage.setItem("cinder-transport", transport);
+    const ok = await applyProxyTransport();
+    setProxyStatus(ok ? "Transport updated" : "Saved (reload to apply)");
+    setTimeout(() => setProxyStatus(""), 2500);
+  };
+
   const resetAppearance = () => {
     [
-      "cinder-theme",
-      "cinder-accent",
-      "cinder-bg",
-      "cinder-wallpaper",
-      "cinder-wallpaper-dim",
-      "cinder-grid",
-      "cinder-edge-glow",
-      "cinder-aurora",
-      "cinder-blur",
+      "cinder-theme", "cinder-accent", "cinder-bg", "cinder-wallpaper",
+      "cinder-wallpaper-dim", "cinder-grid", "cinder-edge-glow", "cinder-aurora", "cinder-blur",
     ].forEach((k) => localStorage.removeItem(k));
     emitUpdate();
     setTheme(getActiveTheme());
@@ -85,7 +92,7 @@ export default function SettingsPage() {
         >
           <div>
             <h1 className="font-cursive text-5xl text-white leading-none">Appearance &amp; Settings</h1>
-            <p className="text-xs text-white/50 mt-2">Customize Cinder's glassmorphic palette, wallpaper, and browsing behavior.</p>
+            <p className="text-xs text-white/50 mt-2">Customize Cinder's glassmorphic palette, wallpaper, and proxy transport.</p>
           </div>
           <motion.button
             whileHover={{ scale: 1.03 }}
@@ -100,7 +107,7 @@ export default function SettingsPage() {
         <motion.section
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.06, ease: EASE }}
+          transition={{ duration: 0.35, delay: 0.05, ease: EASE }}
           className="glass-card rounded-2xl p-5 space-y-4"
         >
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/60">
@@ -127,10 +134,7 @@ export default function SettingsPage() {
                     className="w-full h-12 rounded-lg mb-2 relative overflow-hidden flex items-end p-2"
                     style={{ backgroundColor: preset.bg, backgroundImage: preset.gradient }}
                   >
-                    <span
-                      className="w-4 h-4 rounded-full border border-white/20 shadow"
-                      style={{ backgroundColor: preset.accent }}
-                    />
+                    <span className="w-4 h-4 rounded-full border border-white/20 shadow" style={{ backgroundColor: preset.accent }} />
                     {active && (
                       <motion.span
                         initial={{ scale: 0 }}
@@ -153,31 +157,15 @@ export default function SettingsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/[0.07]">
             <label className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] cursor-pointer">
               <span className="text-xs text-white/75">Accent Color</span>
-              <input
-                type="color"
-                value={theme.accent}
-                onChange={(e) => updateKey("cinder-accent", e.target.value)}
-                className="w-6 h-6 rounded cursor-pointer bg-transparent border-0"
-              />
+              <input type="color" value={theme.accent} onChange={(e) => updateKey("cinder-accent", e.target.value)} className="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
             </label>
-
             <label className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] cursor-pointer">
               <span className="text-xs text-white/75">Base Color</span>
-              <input
-                type="color"
-                value={theme.bg}
-                onChange={(e) => updateKey("cinder-bg", e.target.value)}
-                className="w-6 h-6 rounded cursor-pointer bg-transparent border-0"
-              />
+              <input type="color" value={theme.bg} onChange={(e) => updateKey("cinder-bg", e.target.value)} className="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
             </label>
-
             <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08]">
               <span className="text-xs text-white/75">Glass Blur</span>
-              <select
-                value={theme.blur}
-                onChange={(e) => updateKey("cinder-blur", e.target.value)}
-                className="bg-transparent text-xs text-white font-medium outline-none cursor-pointer"
-              >
+              <select value={theme.blur} onChange={(e) => updateKey("cinder-blur", e.target.value)} className="bg-transparent text-xs text-white font-medium outline-none cursor-pointer">
                 <option value="minimal" className="bg-zinc-950">Minimal</option>
                 <option value="balanced" className="bg-zinc-950">Balanced</option>
                 <option value="heavy" className="bg-zinc-950">Heavy</option>
@@ -189,7 +177,7 @@ export default function SettingsPage() {
         <motion.section
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.12, ease: EASE }}
+          transition={{ duration: 0.35, delay: 0.1, ease: EASE }}
           className="glass-card rounded-2xl p-5 space-y-4"
         >
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/60">
@@ -206,50 +194,65 @@ export default function SettingsPage() {
                 className="flex-1 px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-white placeholder:text-white/35 outline-none focus:border-white/25"
               />
               {theme.wallpaper && (
-                <button
-                  onClick={() => updateKey("cinder-wallpaper", "")}
-                  className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs text-white/80"
-                >
+                <button onClick={() => updateKey("cinder-wallpaper", "")} className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs text-white/80">
                   Clear
                 </button>
               )}
             </div>
-
             {theme.wallpaper && (
               <div className="flex items-center gap-3">
                 <span className="text-xs text-white/60">Wallpaper Dimming</span>
-                <input
-                  type="range"
-                  min={15}
-                  max={85}
-                  value={theme.wallpaperDim}
-                  onChange={(e) => updateKey("cinder-wallpaper-dim", e.target.value)}
-                  className="flex-1 accent-white"
-                />
+                <input type="range" min={15} max={85} value={theme.wallpaperDim} onChange={(e) => updateKey("cinder-wallpaper-dim", e.target.value)} className="flex-1 accent-white" />
                 <span className="text-xs font-mono text-white/70 w-9 text-right">{theme.wallpaperDim}%</span>
               </div>
             )}
           </div>
 
           <div className="divide-y divide-white/[0.06]">
-            <Toggle
-              label="Ambient Aurora Glow"
-              desc="Slow-drifting theme-tinted glow orbs behind the glass UI"
-              checked={theme.ambientAurora}
-              onChange={(v) => updateKey("cinder-aurora", v)}
+            <Toggle label="Ambient Aurora Glow" desc="Slow-drifting theme-tinted glow orbs behind the glass UI" checked={theme.ambientAurora} onChange={(v) => updateKey("cinder-aurora", v)} />
+            <Toggle label="Start Hub Architectural Grid" desc="Subtle 50px geometric grid overlay on new tabs" checked={theme.showGrid} onChange={(v) => updateKey("cinder-grid", v)} />
+            <Toggle label="Search Bar Conic Edge Sweep" desc="Periodic accent light sweep around the Start Hub search pill" checked={theme.edgeGlow} onChange={(v) => updateKey("cinder-edge-glow", v)} />
+          </div>
+        </motion.section>
+
+        <motion.section
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.14, ease: EASE }}
+          className="glass-card rounded-2xl p-5 space-y-4"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/60">
+              <Network size={14} style={{ color: theme.accent }} />
+              <span>Proxy &amp; Wisp Transport</span>
+            </div>
+            {proxyStatus && <span className="text-[11px] font-mono" style={{ color: theme.accent }}>{proxyStatus}</span>}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input
+              value={wispUrl}
+              onChange={(e) => setWispUrl(e.target.value)}
+              placeholder={`Default (${getDefaultWispUrl()})`}
+              className="sm:col-span-2 px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-mono text-white placeholder:text-white/35 outline-none focus:border-white/25"
             />
-            <Toggle
-              label="Start Hub Architectural Grid"
-              desc="Subtle 50px geometric grid overlay on new tabs"
-              checked={theme.showGrid}
-              onChange={(v) => updateKey("cinder-grid", v)}
-            />
-            <Toggle
-              label="Search Bar Conic Edge Sweep"
-              desc="Periodic accent light sweep around the Start Hub search pill"
-              checked={theme.edgeGlow}
-              onChange={(v) => updateKey("cinder-edge-glow", v)}
-            />
+            <select
+              value={transport}
+              onChange={(e) => setTransport(e.target.value)}
+              className="bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none"
+            >
+              <option value="epoxy">Epoxy (TLS)</option>
+              <option value="libcurl">Libcurl (WASM)</option>
+            </select>
+          </div>
+          <div className="flex justify-end">
+            <button
+              onClick={saveNetwork}
+              style={{ backgroundColor: theme.accent }}
+              className="px-4 py-1.5 rounded-xl text-black text-xs font-semibold hover:opacity-90"
+            >
+              Apply Transport
+            </button>
           </div>
         </motion.section>
 
@@ -283,30 +286,11 @@ export default function SettingsPage() {
           </div>
 
           <div className="divide-y divide-white/[0.06]">
-            <Toggle
-              label="Horizontal Tab Bar"
-              desc="Switch from the vertical sidebar to top Chrome-style tabs"
-              checked={horiz}
-              onChange={(v) => { setHoriz(v); localStorage.setItem("horizontalTabs", String(v)); emitUpdate(); }}
-            />
-            <Toggle
-              label="Performance Debug HUD"
-              desc="Show live FPS, navigation latency, and JS heap memory"
-              checked={hud}
-              onChange={(v) => { setHud(v); localStorage.setItem("debugHud", String(v)); emitUpdate(); }}
-            />
-            <Toggle
-              label="Upgrade HTTP to HTTPS"
-              desc="Automatically rewrite insecure http:// URLs to https://"
-              checked={https}
-              onChange={(v) => { setHttps(v); localStorage.setItem("preferHttps", String(v)); emitUpdate(); }}
-            />
-            <Toggle
-              label="Strip Tracking Parameters"
-              desc="Remove utm_*, fbclid, gclid, and igshid tags from URLs"
-              checked={trackers}
-              onChange={(v) => { setTrackers(v); localStorage.setItem("stripTrackers", String(v)); emitUpdate(); }}
-            />
+            <Toggle label="Restore Previous Session" desc="Reopen your tabs and split-screen layout on reload" checked={restore} onChange={(v) => { setRestore(v); localStorage.setItem("cinder-restore-session", String(v)); }} />
+            <Toggle label="Horizontal Tab Bar" desc="Switch from the vertical sidebar to top Chrome-style tabs" checked={horiz} onChange={(v) => { setHoriz(v); localStorage.setItem("horizontalTabs", String(v)); emitUpdate(); }} />
+            <Toggle label="Performance Debug HUD" desc="Show live FPS, navigation latency, and JS heap memory" checked={hud} onChange={(v) => { setHud(v); localStorage.setItem("debugHud", String(v)); emitUpdate(); }} />
+            <Toggle label="Upgrade HTTP to HTTPS" desc="Automatically rewrite insecure http:// URLs to https://" checked={https} onChange={(v) => { setHttps(v); localStorage.setItem("preferHttps", String(v)); emitUpdate(); }} />
+            <Toggle label="Strip Tracking Parameters" desc="Remove utm_*, fbclid, gclid, and igshid tags from URLs" checked={trackers} onChange={(v) => { setTrackers(v); localStorage.setItem("stripTrackers", String(v)); emitUpdate(); }} />
           </div>
         </motion.section>
       </div>
