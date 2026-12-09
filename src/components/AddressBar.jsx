@@ -5,6 +5,8 @@ import {
   Plus, X, ZoomIn, ZoomOut, Maximize, Settings, History, Bookmark, Share, CodeXml,
 } from "lucide-react";
 
+const EASE = [0.22, 1, 0.36, 1];
+
 export default function AddressBar({
   activeTab, onNavigate, onBack, onForward, onReload,
   onNewTab, onCloseTab, onCloseAllTabs,
@@ -15,6 +17,7 @@ export default function AddressBar({
   const [suggestions, setSuggestions] = useState([]);
   const [selectedIdx, setSelectedIdx] = useState(-1);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [spinning, setSpinning] = useState(false);
 
   const inputRef = useRef(null);
   const barRef = useRef(null);
@@ -63,16 +66,47 @@ export default function AddressBar({
   const submit = (val) => { onNavigate(val); setSuggestions([]); setFocused(false); inputRef.current?.blur(); };
   const isHome = !activeTab?.url || activeTab.url === "cinder://newtab";
 
+  const triggerReload = () => {
+    setSpinning(true);
+    onReload();
+    setTimeout(() => setSpinning(false), 450);
+  };
+
   return (
-    <div className="relative z-30 flex items-center gap-1.5 px-3 h-10 shrink-0 shell-bar border-b border-white/[0.06]">
+    <div className="relative z-30 flex items-center gap-1.5 px-3 h-10 shrink-0 shell-bar border-b">
       <div className="flex items-center gap-0.5">
-        <button onClick={onBack} disabled={!activeTab || activeTab.navIndex <= 0} className="p-1.5 rounded-lg hover:bg-white/5 text-white/75 disabled:opacity-25" title="Back"><ArrowLeft size={13} /></button>
-        <button onClick={onForward} disabled={!activeTab || activeTab.navIndex >= (activeTab.navStack?.length || 1) - 1} className="p-1.5 rounded-lg hover:bg-white/5 text-white/75 disabled:opacity-25" title="Forward"><ArrowRight size={13} /></button>
-        <button onClick={onReload} disabled={isHome} className="p-1.5 rounded-lg hover:bg-white/5 text-white/75 disabled:opacity-25" title="Reload"><RotateCw size={12} /></button>
+        <motion.button whileTap={{ scale: 0.88 }} onClick={onBack} disabled={!activeTab || activeTab.navIndex <= 0} className="p-1.5 rounded-lg hover:bg-white/5 text-white/75 disabled:opacity-25 transition-colors" title="Back"><ArrowLeft size={13} /></motion.button>
+        <motion.button whileTap={{ scale: 0.88 }} onClick={onForward} disabled={!activeTab || activeTab.navIndex >= (activeTab.navStack?.length || 1) - 1} className="p-1.5 rounded-lg hover:bg-white/5 text-white/75 disabled:opacity-25 transition-colors" title="Forward"><ArrowRight size={13} /></motion.button>
+        <motion.button whileTap={{ scale: 0.88 }} onClick={triggerReload} disabled={isHome} className="p-1.5 rounded-lg hover:bg-white/5 text-white/75 disabled:opacity-25 transition-colors" title="Reload">
+          <motion.span animate={{ rotate: spinning ? 360 : 0 }} transition={{ duration: 0.42, ease: EASE }} className="block">
+            <RotateCw size={12} />
+          </motion.span>
+        </motion.button>
       </div>
 
-      <div ref={barRef} onClick={() => inputRef.current?.focus()} className={`relative flex-1 flex items-center gap-2 rounded-full px-3.5 py-1.5 mx-1.5 cursor-text transition-all ${focused ? "bg-white/[0.08] ring-1 ring-white/20" : "bg-white/[0.045] border border-white/[0.08]"}`}>
-        {focused ? <Search size={12} className="text-white/45 shrink-0" /> : <Lock size={11} className="text-white/40 shrink-0" />}
+      <motion.div
+        ref={barRef}
+        animate={{ scale: focused ? 1.005 : 1 }}
+        transition={{ duration: 0.18, ease: EASE }}
+        onClick={() => inputRef.current?.focus()}
+        className={`relative flex-1 flex items-center gap-2 rounded-full px-3.5 py-1.5 mx-1.5 cursor-text transition-colors ${focused ? "bg-white/[0.08]" : "bg-white/[0.045]"}`}
+        style={{
+          border: focused ? "1px solid color-mix(in srgb, var(--theme-accent) 45%, transparent)" : "1px solid var(--theme-border)",
+          boxShadow: focused ? "0 0 18px color-mix(in srgb, var(--theme-accent) 14%, transparent)" : "none",
+        }}
+      >
+        <AnimatePresence mode="wait">
+          {focused ? (
+            <motion.span key="search" initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.7, opacity: 0 }} transition={{ duration: 0.12 }}>
+              <Search size={12} style={{ color: "var(--theme-accent)" }} className="shrink-0" />
+            </motion.span>
+          ) : (
+            <motion.span key="lock" initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.7, opacity: 0 }} transition={{ duration: 0.12 }}>
+              <Lock size={11} className="text-white/45 shrink-0" />
+            </motion.span>
+          )}
+        </AnimatePresence>
+
         <input
           ref={inputRef}
           value={input}
@@ -89,28 +123,42 @@ export default function AddressBar({
           spellCheck={false}
           className="flex-1 bg-transparent text-[12px] text-white/90 placeholder:text-white/35 outline-none"
         />
+
         <AnimatePresence>
           {focused && suggestions.length > 0 && (
-            <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl overflow-hidden bg-black/85 border border-white/10 shadow-2xl backdrop-blur-xl">
+            <motion.div
+              initial={{ opacity: 0, y: -6, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.98 }}
+              transition={{ duration: 0.16, ease: EASE }}
+              className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl overflow-hidden glass-heavy"
+            >
               {suggestions.map((s, idx) => (
-                <button key={`${s.label}-${idx}`} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => submit(s.label)} onMouseEnter={() => setSelectedIdx(idx)} className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-[12px] ${idx === selectedIdx ? "bg-white/10 text-white" : "text-white/80 hover:bg-white/5"}`}>
-                  <Search size={11} className="text-white/35 shrink-0" />
+                <button key={`${s.label}-${idx}`} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => submit(s.label)} onMouseEnter={() => setSelectedIdx(idx)} className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-[12px] transition-colors ${idx === selectedIdx ? "bg-white/10 text-white" : "text-white/80 hover:bg-white/5"}`}>
+                  <Search size={11} style={{ color: idx === selectedIdx ? "var(--theme-accent)" : undefined }} className="text-white/35 shrink-0" />
                   <span className="truncate">{s.label}</span>
                 </button>
               ))}
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
+      </motion.div>
 
       <div className="relative shrink-0" ref={menuRef}>
-        <button onClick={() => setMenuOpen((o) => !o)} className="p-1.5 rounded-lg hover:bg-white/5 text-white/75" title="Menu"><MoreVertical size={14} /></button>
+        <motion.button whileTap={{ scale: 0.9 }} onClick={() => setMenuOpen((o) => !o)} className="p-1.5 rounded-lg hover:bg-white/5 text-white/75" title="Menu"><MoreVertical size={14} /></motion.button>
         <AnimatePresence>
           {menuOpen && (
-            <motion.div initial={{ opacity: 0, scale: 0.95, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: -4 }} transition={{ duration: 0.12 }} className="absolute top-full right-0 mt-1.5 w-56 bg-[#0a0a0a] border border-white/10 rounded-xl shadow-2xl py-1 z-50">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: -6 }}
+              transition={{ duration: 0.16, ease: EASE }}
+              style={{ transformOrigin: "top right" }}
+              className="absolute top-full right-0 mt-1.5 w-56 glass-heavy rounded-xl py-1 z-50"
+            >
               {[{ label: "New tab", icon: Plus, action: onNewTab }, { label: "Close tab", icon: X, action: onCloseTab }, { label: "Close all tabs", icon: X, action: onCloseAllTabs }].map((item) => (
-                <button key={item.label} onClick={() => { item.action(); setMenuOpen(false); }} className="w-full flex items-center gap-3 px-3.5 py-2 text-[12px] text-white/80 hover:bg-white/10">
-                  <item.icon size={13} className="text-white/40" /><span>{item.label}</span>
+                <button key={item.label} onClick={() => { item.action(); setMenuOpen(false); }} className="w-full flex items-center gap-3 px-3.5 py-2 text-[12px] text-white/80 hover:bg-white/10 transition-colors">
+                  <item.icon size={13} className="text-white/45" /><span>{item.label}</span>
                 </button>
               ))}
               <div className="h-px bg-white/10 my-1 mx-3" />
@@ -123,20 +171,20 @@ export default function AddressBar({
               </div>
               <div className="h-px bg-white/10 my-1 mx-3" />
               {[
-                { label: "Settings", icon: Settings, url: "cinder://settings" },
+                { label: "Appearance & Settings", icon: Settings, url: "cinder://settings" },
                 { label: "History", icon: History, url: "cinder://history" },
                 { label: "Bookmarks", icon: Bookmark, url: "cinder://bookmarks" },
               ].map((item) => (
-                <button key={item.label} onClick={() => { onNavigate(item.url); setMenuOpen(false); }} className="w-full flex items-center gap-3 px-3.5 py-2 text-[12px] text-white/80 hover:bg-white/10">
-                  <item.icon size={13} className="text-white/40" /><span>{item.label}</span>
+                <button key={item.label} onClick={() => { onNavigate(item.url); setMenuOpen(false); }} className="w-full flex items-center gap-3 px-3.5 py-2 text-[12px] text-white/80 hover:bg-white/10 transition-colors">
+                  <item.icon size={13} className="text-white/45" /><span>{item.label}</span>
                 </button>
               ))}
-              <button onClick={() => { onInspect?.(); setMenuOpen(false); }} className="w-full flex items-center gap-3 px-3.5 py-2 text-[12px] text-white/80 hover:bg-white/10">
-                <CodeXml size={13} className="text-white/40" /><span>Inspect</span>
+              <button onClick={() => { onInspect?.(); setMenuOpen(false); }} className="w-full flex items-center gap-3 px-3.5 py-2 text-[12px] text-white/80 hover:bg-white/10 transition-colors">
+                <CodeXml size={13} className="text-white/45" /><span>Inspect</span>
               </button>
               <div className="h-px bg-white/10 my-1 mx-3" />
-              <button onClick={() => { if (activeTab?.url) navigator.clipboard?.writeText(activeTab.url); setMenuOpen(false); }} className="w-full flex items-center gap-3 px-3.5 py-2 text-[12px] text-white/80 hover:bg-white/10">
-                <Share size={13} className="text-white/40" /><span>Copy URL</span>
+              <button onClick={() => { if (activeTab?.url) navigator.clipboard?.writeText(activeTab.url); setMenuOpen(false); }} className="w-full flex items-center gap-3 px-3.5 py-2 text-[12px] text-white/80 hover:bg-white/10 transition-colors">
+                <Share size={13} className="text-white/45" /><span>Copy URL</span>
               </button>
             </motion.div>
           )}

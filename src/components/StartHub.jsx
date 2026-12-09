@@ -1,7 +1,10 @@
 import { useState, useRef, useEffect } from "react";
-import { motion } from "framer-motion";
-import { Search, Plus, Globe, Settings, History, Trash2 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Search, Plus, Settings, History, Bookmark } from "lucide-react";
 import { getFavicon } from "../hooks/useTabs";
+import { getActiveTheme } from "../themes";
+
+const EASE = [0.22, 1, 0.36, 1];
 
 const DEFAULT_BOOKMARKS = [
   { id: "1", title: "GitHub", url: "https://github.com" },
@@ -11,18 +14,35 @@ const DEFAULT_BOOKMARKS = [
 
 export default function StartHub({ onNavigate }) {
   const [query, setQuery] = useState("");
+  const [theme, setTheme] = useState(getActiveTheme);
+  const [pulseGlow, setPulseGlow] = useState(false);
   const [bookmarks, setBookmarks] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("cinder-bookmarks") || "null");
       return Array.isArray(saved) && saved.length ? saved : DEFAULT_BOOKMARKS;
-    } catch {
-      return DEFAULT_BOOKMARKS;
-    }
+    } catch { return DEFAULT_BOOKMARKS; }
   });
   const [adding, setAdding] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newUrl, setNewUrl] = useState("");
   const inputRef = useRef(null);
+
+  useEffect(() => {
+    const sync = () => setTheme(getActiveTheme());
+    window.addEventListener("cinder-settings-updated", sync);
+    return () => window.removeEventListener("cinder-settings-updated", sync);
+  }, []);
+
+  useEffect(() => {
+    if (!theme.edgeGlow) { setPulseGlow(false); return; }
+    const trigger = () => {
+      setPulseGlow(true);
+      setTimeout(() => setPulseGlow(false), 2900);
+    };
+    const initial = setTimeout(trigger, 900);
+    const loop = setInterval(trigger, 7500);
+    return () => { clearTimeout(initial); clearInterval(loop); };
+  }, [theme.edgeGlow]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -49,30 +69,37 @@ export default function StartHub({ onNavigate }) {
   };
 
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center px-5 overflow-hidden bg-black">
+    <div className="absolute inset-0 flex flex-col items-center justify-center px-5 overflow-hidden bg-transparent">
+      {theme.showGrid && <div className="absolute inset-0 cinder-grid pointer-events-none" />}
+
       <div className="relative z-10 flex w-full max-w-[520px] flex-col items-center gap-6 text-center">
         <motion.h1
-          initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          transition={{ duration: 0.35 }}
-          className="font-cursive text-7xl sm:text-8xl text-white select-none leading-none"
-          style={{ textShadow: "0 0 28px hsla(0, 0%, 100%, 0.14)" }}
+          initial={{ opacity: 0, y: 18, letterSpacing: "0.14em", filter: "blur(8px)" }}
+          animate={{ opacity: 1, y: 0, letterSpacing: "-0.02em", filter: "blur(0px)" }}
+          transition={{ duration: 0.45, ease: EASE }}
+          className="font-cursive text-7xl sm:text-8xl select-none leading-none"
+          style={{
+            color: "#ffffff",
+            textShadow: `0 0 32px color-mix(in srgb, ${theme.accent} 42%, transparent)`,
+          }}
         >
           cinder
         </motion.h1>
 
         <motion.form
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, delay: 0.1 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (query.trim()) onNavigate(query);
-          }}
+          initial={{ opacity: 0, y: 14, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.45, delay: 0.1, ease: EASE }}
+          onSubmit={(e) => { e.preventDefault(); if (query.trim()) onNavigate(query); }}
           className="w-full max-w-[480px]"
         >
-          <div className="flex items-center gap-3 rounded-2xl nt-search px-5 py-3 focus-within:border-white/20 transition-colors">
-            <Search size={15} className="text-white/45 shrink-0" />
+          <motion.div
+            whileHover={{ scale: 1.01 }}
+            transition={{ type: "spring", stiffness: 400, damping: 30 }}
+            className="relative flex items-center gap-3 rounded-2xl nt-search px-5 py-3.5"
+          >
+            {pulseGlow && <div className="cinder-edge-glow" aria-hidden="true" />}
+            <Search size={15} style={{ color: theme.accent }} className="shrink-0 opacity-85" />
             <input
               ref={inputRef}
               value={query}
@@ -81,89 +108,103 @@ export default function StartHub({ onNavigate }) {
               spellCheck={false}
               className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 outline-none"
             />
-          </div>
+            <kbd className="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-white/40">
+              Ctrl K
+            </kbd>
+          </motion.div>
         </motion.form>
 
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, delay: 0.2 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.35, delay: 0.18 }}
           className="flex flex-wrap justify-center gap-3.5"
         >
-          {bookmarks.map((b) => (
-            <button
+          {bookmarks.map((b, i) => (
+            <motion.button
               key={b.id}
+              initial={{ opacity: 0, y: 12, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.35, delay: 0.2 + i * 0.045, ease: EASE }}
+              whileHover={{ y: -4, scale: 1.03 }}
+              whileTap={{ scale: 0.96 }}
               onClick={() => onNavigate(b.url)}
-              className="group flex flex-col items-center justify-center gap-1.5 w-[80px] h-[80px] rounded-xl bg-white/[0.04] border border-white/10 hover:border-white/25 hover:-translate-y-1 transition-all"
+              className="group glass-card flex flex-col items-center justify-center gap-1.5 w-[82px] h-[82px] rounded-xl"
             >
               <img
                 src={getFavicon(b.url)}
                 alt=""
-                className="w-7 h-7 object-contain"
+                className="w-7 h-7 object-contain transition-transform duration-200 group-hover:scale-110"
                 onError={(e) => { e.currentTarget.style.display = "none"; }}
               />
-              <span className="text-[11px] font-medium text-white/80 max-w-[68px] truncate">{b.title}</span>
-            </button>
+              <span className="text-[11px] font-medium text-white/85 max-w-[68px] truncate">{b.title}</span>
+            </motion.button>
           ))}
-
-          <button
+          <motion.button
+            initial={{ opacity: 0, y: 12, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.35, delay: 0.2 + bookmarks.length * 0.045, ease: EASE }}
+            whileHover={{ y: -4, scale: 1.03 }}
+            whileTap={{ scale: 0.96 }}
             onClick={() => setAdding(true)}
-            className="flex flex-col items-center justify-center gap-1.5 w-[80px] h-[80px] rounded-xl border border-dashed border-white/20 hover:border-white/40 hover:-translate-y-1 text-white/60 transition-all"
+            className="flex flex-col items-center justify-center gap-1.5 w-[82px] h-[82px] rounded-xl border border-dashed text-white/60 hover:text-white transition-colors"
+            style={{ borderColor: theme.border }}
           >
-            <Plus size={22} />
+            <Plus size={22} style={{ color: theme.accent }} />
             <span className="text-[11px] font-medium">Add</span>
-          </button>
+          </motion.button>
         </motion.div>
       </div>
 
-      {/* Quicklinks */}
-      <nav className="fixed right-4 bottom-4 flex items-center gap-4 text-[11px] text-white/55">
+      <motion.nav
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.35, ease: EASE }}
+        className="fixed right-4 bottom-4 flex items-center gap-4 text-[11px] text-white/60"
+      >
+        <button onClick={() => onNavigate("cinder://bookmarks")} className="flex items-center gap-1.5 hover:text-white transition-colors">
+          <Bookmark size={13} /> Bookmarks
+        </button>
         <button onClick={() => onNavigate("cinder://history")} className="flex items-center gap-1.5 hover:text-white transition-colors">
           <History size={13} /> History
         </button>
         <button onClick={() => onNavigate("cinder://settings")} className="flex items-center gap-1.5 hover:text-white transition-colors">
-          <Settings size={13} /> Settings
+          <Settings size={13} /> Appearance &amp; Settings
         </button>
-      </nav>
+      </motion.nav>
 
-      {/* Add Bookmark Modal */}
-      {adding && (
-        <div
-          onClick={() => setAdding(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-        >
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={saveBookmark}
-            className="w-full max-w-sm rounded-2xl bg-[#0c0c0c] border border-white/15 p-5 space-y-4"
+      <AnimatePresence>
+        {adding && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setAdding(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
           >
-            <h2 className="text-base font-semibold text-white">Add Bookmark</h2>
-            <div className="space-y-2.5">
-              <input
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Title (optional)"
-                className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white outline-none focus:border-white/30"
-              />
-              <input
-                value={newUrl}
-                onChange={(e) => setNewUrl(e.target.value)}
-                placeholder="https://example.com"
-                required
-                className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white outline-none focus:border-white/30"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setAdding(false)} className="px-3 py-1.5 rounded-lg text-xs text-white/70 hover:bg-white/5">
-                Cancel
-              </button>
-              <button type="submit" className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-black hover:bg-white/90">
-                Save
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            <motion.form
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              transition={{ duration: 0.2, ease: EASE }}
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={saveBookmark}
+              className="w-full max-w-sm rounded-2xl glass-heavy p-5 space-y-4"
+            >
+              <h2 className="text-base font-semibold text-white">Add Bookmark</h2>
+              <div className="space-y-2.5">
+                <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Title (optional)" className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white outline-none focus:border-white/30" />
+                <input value={newUrl} onChange={(e) => setNewUrl(e.target.value)} placeholder="https://example.com" required className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white outline-none focus:border-white/30" />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setAdding(false)} className="px-3 py-1.5 rounded-lg text-xs text-white/70 hover:bg-white/5">Cancel</button>
+                <motion.button whileTap={{ scale: 0.96 }} type="submit" style={{ backgroundColor: theme.accent }} className="px-4 py-1.5 rounded-lg text-xs font-semibold text-black hover:opacity-90">Save</motion.button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
