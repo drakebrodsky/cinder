@@ -85,14 +85,6 @@ cinder/
 | `Ctrl + Shift + I` | Toggle Inspect drawer |
 | `F11` | Toggle viewport fullscreen |
 
-## Star History
-
-<div align="center">
-
-[![Star History Chart](https://app.repohistory.com/api/svg?repo=drakebrodsky/cinder&type=Date&background=0D1117&color=f88d62)](https://app.repohistory.com/star-history)
-
-</div>
-
 ## License
 
 Released under the [MIT License](LICENSE).
