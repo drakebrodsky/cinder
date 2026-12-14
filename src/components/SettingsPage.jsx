@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Palette, Sliders, Image as ImageIcon, RotateCcw, Check, Network } from "lucide-react";
 import { THEMES, getActiveTheme, applyThemeToDom } from "../themes";
-import { getDefaultWispUrl, applyProxyTransport } from "../proxy";
+import { getDefaultWispUrl, normalizeWispUrl, applyProxyTransport } from "../proxy";
 
 const EASE = [0.22, 1, 0.36, 1];
 
@@ -46,7 +46,7 @@ export default function SettingsPage() {
   const [restore, setRestore] = useState(() => localStorage.getItem("cinder-restore-session") !== "false");
   const [wispUrl, setWispUrl] = useState(() => localStorage.getItem("cinder-wisp-url") || "");
   const [transport, setTransport] = useState(() => localStorage.getItem("cinder-transport") || "epoxy");
-  const [proxyStatus, setProxyStatus] = useState("");
+  const [proxyStatus, setProxyStatus] = useState({ text: "", error: false });
 
   const selectPreset = (id) => {
     localStorage.setItem("cinder-theme", id);
@@ -64,12 +64,27 @@ export default function SettingsPage() {
   };
 
   const saveNetwork = async () => {
-    if (wispUrl.trim()) localStorage.setItem("cinder-wisp-url", wispUrl.trim());
-    else localStorage.removeItem("cinder-wisp-url");
+    const trimmed = wispUrl.trim();
+    if (trimmed) {
+      try {
+        const normalized = normalizeWispUrl(trimmed);
+        localStorage.setItem("cinder-wisp-url", normalized);
+        setWispUrl(normalized);
+      } catch (err) {
+        setProxyStatus({ text: err?.message || "Invalid Wisp URL", error: true });
+        return;
+      }
+    } else {
+      localStorage.removeItem("cinder-wisp-url");
+    }
     localStorage.setItem("cinder-transport", transport);
-    const ok = await applyProxyTransport();
-    setProxyStatus(ok ? "Transport updated" : "Saved (reload to apply)");
-    setTimeout(() => setProxyStatus(""), 2500);
+    const res = await applyProxyTransport();
+    setProxyStatus(
+      res.ok
+        ? { text: "Transport updated", error: false }
+        : { text: res.error || "Saved (reload to apply)", error: true }
+    );
+    setTimeout(() => setProxyStatus({ text: "", error: false }), 3000);
   };
 
   const resetAppearance = () => {
@@ -226,7 +241,14 @@ export default function SettingsPage() {
               <Network size={14} style={{ color: theme.accent }} />
               <span>Proxy &amp; Wisp Transport</span>
             </div>
-            {proxyStatus && <span className="text-[11px] font-mono" style={{ color: theme.accent }}>{proxyStatus}</span>}
+            {proxyStatus.text && (
+              <span
+                className={`text-[11px] font-mono ${proxyStatus.error ? "text-red-400" : ""}`}
+                style={proxyStatus.error ? undefined : { color: theme.accent }}
+              >
+                {proxyStatus.text}
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -286,7 +308,16 @@ export default function SettingsPage() {
           </div>
 
           <div className="divide-y divide-white/[0.06]">
-            <Toggle label="Restore Previous Session" desc="Reopen your tabs and split-screen layout on reload" checked={restore} onChange={(v) => { setRestore(v); localStorage.setItem("cinder-restore-session", String(v)); }} />
+            <Toggle
+              label="Restore Previous Session"
+              desc="Reopen your tabs and split-screen layout on reload"
+              checked={restore}
+              onChange={(v) => {
+                setRestore(v);
+                localStorage.setItem("cinder-restore-session", String(v));
+                emitUpdate();
+              }}
+            />
             <Toggle label="Horizontal Tab Bar" desc="Switch from the vertical sidebar to top Chrome-style tabs" checked={horiz} onChange={(v) => { setHoriz(v); localStorage.setItem("horizontalTabs", String(v)); emitUpdate(); }} />
             <Toggle label="Performance Debug HUD" desc="Show live FPS, navigation latency, and JS heap memory" checked={hud} onChange={(v) => { setHud(v); localStorage.setItem("debugHud", String(v)); emitUpdate(); }} />
             <Toggle label="Upgrade HTTP to HTTPS" desc="Automatically rewrite insecure http:// URLs to https://" checked={https} onChange={(v) => { setHttps(v); localStorage.setItem("preferHttps", String(v)); emitUpdate(); }} />

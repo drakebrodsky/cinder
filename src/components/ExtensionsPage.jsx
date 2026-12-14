@@ -1,8 +1,15 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { Puzzle, Plus, Trash2, Sparkles } from "lucide-react";
+import { decodeProxyUrl } from "../proxy";
 
 const STORAGE_KEY = "cinder-userscripts";
+
+function makeId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
 
 export function getUserscripts() {
   try {
@@ -13,22 +20,55 @@ export function getUserscripts() {
   }
 }
 
-export function injectUserscriptsIntoFrame(iframe) {
+function matchesUrlPattern(pattern, targetUrl) {
+  const p = String(pattern || "*").trim();
+  if (!p || p === "*") return true;
+  if (!targetUrl) return false;
+  if (p.includes("*")) {
+    const escaped = p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+    try {
+      return new RegExp(escaped, "i").test(targetUrl);
+    } catch {
+      return false;
+    }
+  }
+  return targetUrl.toLowerCase().includes(p.toLowerCase());
+}
+
+export function injectUserscriptsIntoFrame(iframe, resolvedUrl = "") {
   if (!iframe) return;
   try {
     const doc = iframe.contentDocument;
     if (!doc) return;
+
+    let liveUrl = resolvedUrl;
+    if (!liveUrl && iframe.contentWindow?.location) {
+      liveUrl = decodeProxyUrl(
+        iframe.contentWindow.location.pathname +
+          iframe.contentWindow.location.search +
+          iframe.contentWindow.location.hash
+      );
+    }
+    if (!liveUrl) {
+      liveUrl = decodeProxyUrl(iframe.src) || iframe.src;
+    }
+
     const scripts = getUserscripts().filter((s) => s.enabled);
     for (const s of scripts) {
-      if (s.match && s.match !== "*" && !iframe.src.includes(s.match)) continue;
+      if (!matchesUrlPattern(s.match, liveUrl)) continue;
+      const marker = `cinder-us-${s.id}`;
+      if (doc.querySelector(`[data-cinder-userscript="${marker}"]`)) continue;
+
       if (s.css) {
         const style = doc.createElement("style");
+        style.setAttribute("data-cinder-userscript", marker);
         style.textContent = s.css;
         (doc.head || doc.documentElement).appendChild(style);
       }
       if (s.js) {
         const script = doc.createElement("script");
-        script.textContent = s.js;
+        script.setAttribute("data-cinder-userscript", marker);
+        script.textContent = `(() => { try {\n${s.js}\n} catch (e) { console.error("[Cinder userscript]", e); } })();`;
         (doc.body || doc.documentElement).appendChild(script);
       }
     }
@@ -67,7 +107,7 @@ export default function ExtensionsPage() {
     if (!name.trim() || (!css.trim() && !js.trim())) return;
     save([
       ...scripts,
-      { id: String(Date.now()), name: name.trim(), match: match.trim() || "*", css, js, enabled: true },
+      { id: makeId(), name: name.trim(), match: match.trim() || "*", css, js, enabled: true },
     ]);
     setName("");
     setMatch("*");
@@ -76,7 +116,7 @@ export default function ExtensionsPage() {
   };
 
   const addPreset = (preset) => {
-    save([...scripts, { id: String(Date.now()), ...preset, enabled: true }]);
+    save([...scripts, { id: makeId(), ...preset, enabled: true }]);
   };
 
   return (
@@ -123,7 +163,7 @@ export default function ExtensionsPage() {
             <input
               value={match}
               onChange={(e) => setMatch(e.target.value)}
-              placeholder="URL filter (* for all)"
+              placeholder="URL filter (*, github.com, *.example.com/*)"
               className="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white font-mono outline-none"
             />
           </div>

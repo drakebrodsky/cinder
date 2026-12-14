@@ -1,5 +1,5 @@
 import { motion, AnimatePresence, Reorder } from "framer-motion";
-import { Plus, X } from "lucide-react";
+import { Plus, X, Pin, SquareSplitHorizontal } from "lucide-react";
 
 export default function HorizontalTabBar({
   pinnedTabs,
@@ -7,6 +7,8 @@ export default function HorizontalTabBar({
   activeTabId,
   onSelect,
   onClose,
+  onTogglePin,
+  onToggleSplit,
   onReorder,
   onAddTab,
 }) {
@@ -45,7 +47,7 @@ export default function HorizontalTabBar({
                       ? "bg-white/[0.1] text-white"
                       : "bg-transparent text-white/65 hover:bg-white/[0.05] hover:text-white/90"
                   }`}
-                  style={{ width: "clamp(120px, 16vw, 210px)" }}
+                  style={{ width: tab.pinned ? "clamp(92px, 11vw, 130px)" : "clamp(130px, 16vw, 220px)" }}
                 >
                   {showFavicon ? (
                     <img
@@ -62,24 +64,77 @@ export default function HorizontalTabBar({
                   <span className="text-[12px] truncate font-medium flex-1 text-left pointer-events-none">
                     {label}
                   </span>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onClose(tab.id);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
+                  {tab.pinned && (
+                    <Pin
+                      size={9}
+                      style={{ color: "var(--theme-accent)" }}
+                      className="opacity-75 shrink-0 group-hover:hidden pointer-events-none"
+                    />
+                  )}
+                  <span className="flex items-center gap-0.5 shrink-0">
+                    {onToggleSplit && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        title="Split view"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleSplit(tab.id);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.stopPropagation();
+                            onToggleSplit(tab.id);
+                          }
+                        }}
+                        className="p-0.5 rounded-full hover:bg-white/15 opacity-0 group-hover:opacity-70 hover:!opacity-100 transition-opacity"
+                      >
+                        <SquareSplitHorizontal size={11} />
+                      </span>
+                    )}
+                    {onTogglePin && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        title={tab.pinned ? "Unpin" : "Pin"}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTogglePin(tab.id);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.stopPropagation();
+                            onTogglePin(tab.id);
+                          }
+                        }}
+                        className="p-0.5 rounded-full hover:bg-white/15 opacity-0 group-hover:opacity-70 hover:!opacity-100 transition-opacity"
+                      >
+                        <Pin size={11} style={{ color: tab.pinned ? "var(--theme-accent)" : undefined }} />
+                      </span>
+                    )}
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      title="Close"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
                         e.stopPropagation();
                         onClose(tab.id);
-                      }
-                    }}
-                    className={`p-0.5 rounded-full hover:bg-white/15 transition-opacity ${
-                      isActive ? "opacity-70 hover:opacity-100" : "opacity-0 group-hover:opacity-60"
-                    }`}
-                  >
-                    <X size={12} />
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.stopPropagation();
+                          onClose(tab.id);
+                        }
+                      }}
+                      className={`p-0.5 rounded-full hover:bg-white/15 transition-opacity ${
+                        isActive ? "opacity-70 hover:opacity-100" : "opacity-0 group-hover:opacity-60"
+                      }`}
+                    >
+                      <X size={12} />
+                    </span>
                   </span>
                 </motion.button>
               </Reorder.Item>

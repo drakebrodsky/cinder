@@ -39,7 +39,7 @@ export default function DebugHud({ enabled }) {
   if (!enabled) return null;
 
   return (
-    <div className="fixed right-3 bottom-3 z-[90] px-2.5 py-1.5 rounded-lg bg-black/80 border border-white/10 text-white/75 text-[10px] font-mono leading-relaxed pointer-events-none backdrop-blur-md">
+    <div className="fixed right-3 top-12 z-[90] px-2.5 py-1.5 rounded-lg bg-black/80 border border-white/10 text-white/75 text-[10px] font-mono leading-relaxed pointer-events-none backdrop-blur-md">
       <div>FPS {fps || "—"}</div>
       <div>NAV {navMs != null ? `${navMs} ms` : "—"}</div>
       <div>HEAP {heap}</div>

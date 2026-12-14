@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, ArrowRight, RotateCw, Search, Lock, MoreVertical,
-  Plus, X, ZoomIn, ZoomOut, Maximize, Settings, History, Bookmark, Share, CodeXml,
+  Plus, X, ZoomIn, ZoomOut, Maximize, Settings, History, Bookmark, Share, CodeXml, Puzzle,
 } from "lucide-react";
 
 const EASE = [0.22, 1, 0.36, 1];
@@ -26,15 +26,22 @@ export default function AddressBar({
   useEffect(() => { if (!focused) setInput(activeTab?.url || ""); }, [activeTab?.url, focused]);
 
   useEffect(() => {
+    const focusBar = () => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    };
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "l") {
         e.preventDefault();
-        inputRef.current?.focus();
-        inputRef.current?.select();
+        focusBar();
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("cinder-focus-addressbar", focusBar);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("cinder-focus-addressbar", focusBar);
+    };
   }, []);
 
   useEffect(() => {
@@ -172,6 +179,7 @@ export default function AddressBar({
               <div className="h-px bg-white/10 my-1 mx-3" />
               {[
                 { label: "Appearance & Settings", icon: Settings, url: "cinder://settings" },
+                { label: "Userscripts & Extensions", icon: Puzzle, url: "cinder://extensions" },
                 { label: "History", icon: History, url: "cinder://history" },
                 { label: "Bookmarks", icon: Bookmark, url: "cinder://bookmarks" },
               ].map((item) => (

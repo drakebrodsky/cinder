@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, Plus, Settings, History, Bookmark } from "lucide-react";
+import { Search, Plus, Settings, History, Bookmark, Puzzle } from "lucide-react";
 import { getFavicon } from "../hooks/useTabs";
 import { getActiveTheme } from "../themes";
 
@@ -12,41 +12,71 @@ const DEFAULT_BOOKMARKS = [
   { id: "3", title: "Wikipedia", url: "https://wikipedia.org" },
 ];
 
+function makeId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function loadBookmarks() {
+  try {
+    const raw = localStorage.getItem("cinder-bookmarks");
+    if (raw === null) return DEFAULT_BOOKMARKS;
+    const saved = JSON.parse(raw);
+    return Array.isArray(saved) ? saved : DEFAULT_BOOKMARKS;
+  } catch {
+    return DEFAULT_BOOKMARKS;
+  }
+}
+
 export default function StartHub({ onNavigate }) {
   const [query, setQuery] = useState("");
   const [theme, setTheme] = useState(getActiveTheme);
   const [pulseGlow, setPulseGlow] = useState(false);
-  const [bookmarks, setBookmarks] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("cinder-bookmarks") || "null");
-      return Array.isArray(saved) && saved.length ? saved : DEFAULT_BOOKMARKS;
-    } catch { return DEFAULT_BOOKMARKS; }
-  });
+  const [bookmarks, setBookmarks] = useState(loadBookmarks);
   const [adding, setAdding] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newUrl, setNewUrl] = useState("");
+  const [urlError, setUrlError] = useState("");
   const inputRef = useRef(null);
 
   useEffect(() => {
-    const sync = () => setTheme(getActiveTheme());
-    window.addEventListener("cinder-settings-updated", sync);
-    return () => window.removeEventListener("cinder-settings-updated", sync);
+    const syncTheme = () => setTheme(getActiveTheme());
+    const syncBookmarks = () => setBookmarks(loadBookmarks());
+    window.addEventListener("cinder-settings-updated", syncTheme);
+    window.addEventListener("cinder-bookmarks-updated", syncBookmarks);
+    return () => {
+      window.removeEventListener("cinder-settings-updated", syncTheme);
+      window.removeEventListener("cinder-bookmarks-updated", syncBookmarks);
+    };
   }, []);
 
   useEffect(() => {
-    if (!theme.edgeGlow) { setPulseGlow(false); return; }
+    if (!theme.edgeGlow) {
+      setPulseGlow(false);
+      return;
+    }
+    let offTimer = null;
     const trigger = () => {
       setPulseGlow(true);
-      setTimeout(() => setPulseGlow(false), 2900);
+      clearTimeout(offTimer);
+      offTimer = setTimeout(() => setPulseGlow(false), 2900);
     };
     const initial = setTimeout(trigger, 900);
     const loop = setInterval(trigger, 7500);
-    return () => { clearTimeout(initial); clearInterval(loop); };
+    return () => {
+      clearTimeout(initial);
+      clearTimeout(offTimer);
+      clearInterval(loop);
+    };
   }, [theme.edgeGlow]);
 
   useEffect(() => {
     const onKey = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const tag = document.activeElement?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || document.activeElement?.isContentEditable) return;
         e.preventDefault();
         inputRef.current?.focus();
       }
@@ -57,14 +87,28 @@ export default function StartHub({ onNavigate }) {
 
   const saveBookmark = (e) => {
     e.preventDefault();
-    if (!newUrl.trim()) return;
-    const url = newUrl.startsWith("http") ? newUrl.trim() : `https://${newUrl.trim()}`;
-    const title = newTitle.trim() || new URL(url).hostname.replace(/^www\./, "");
-    const next = [...bookmarks, { id: String(Date.now()), title, url }];
+    const raw = newUrl.trim();
+    if (!raw) return;
+    const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    let parsed;
+    try {
+      parsed = new URL(candidate);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        throw new Error("Invalid protocol");
+      }
+    } catch {
+      setUrlError("Please enter a valid http:// or https:// URL.");
+      return;
+    }
+
+    const title = newTitle.trim() || parsed.hostname.replace(/^www\./, "");
+    const next = [...bookmarks, { id: makeId(), title, url: parsed.href }];
     setBookmarks(next);
     localStorage.setItem("cinder-bookmarks", JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent("cinder-bookmarks-updated"));
     setNewTitle("");
     setNewUrl("");
+    setUrlError("");
     setAdding(false);
   };
 
@@ -90,7 +134,10 @@ export default function StartHub({ onNavigate }) {
           initial={{ opacity: 0, y: 14, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.45, delay: 0.1, ease: EASE }}
-          onSubmit={(e) => { e.preventDefault(); if (query.trim()) onNavigate(query); }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (query.trim()) onNavigate(query);
+          }}
           className="w-full max-w-[480px]"
         >
           <motion.div
@@ -108,8 +155,11 @@ export default function StartHub({ onNavigate }) {
               spellCheck={false}
               className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 outline-none"
             />
-            <kbd className="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-white/40">
-              Ctrl K
+            <kbd
+              title="Press / to focus search or Ctrl+K for Command Palette"
+              className="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-white/40"
+            >
+              /
             </kbd>
           </motion.div>
         </motion.form>
@@ -135,7 +185,9 @@ export default function StartHub({ onNavigate }) {
                 src={getFavicon(b.url)}
                 alt=""
                 className="w-7 h-7 object-contain transition-transform duration-200 group-hover:scale-110"
-                onError={(e) => { e.currentTarget.style.display = "none"; }}
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
               />
               <span className="text-[11px] font-medium text-white/85 max-w-[68px] truncate">{b.title}</span>
             </motion.button>
@@ -146,7 +198,10 @@ export default function StartHub({ onNavigate }) {
             transition={{ duration: 0.35, delay: 0.2 + bookmarks.length * 0.045, ease: EASE }}
             whileHover={{ y: -4, scale: 1.03 }}
             whileTap={{ scale: 0.96 }}
-            onClick={() => setAdding(true)}
+            onClick={() => {
+              setUrlError("");
+              setAdding(true);
+            }}
             className="flex flex-col items-center justify-center gap-1.5 w-[82px] h-[82px] rounded-xl border border-dashed text-white/60 hover:text-white transition-colors"
             style={{ borderColor: theme.border }}
           >
@@ -160,13 +215,16 @@ export default function StartHub({ onNavigate }) {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.35, ease: EASE }}
-        className="fixed right-4 bottom-4 flex items-center gap-4 text-[11px] text-white/60"
+        className="absolute right-4 bottom-4 z-10 flex flex-wrap items-center justify-end gap-4 text-[11px] text-white/60"
       >
         <button onClick={() => onNavigate("cinder://bookmarks")} className="flex items-center gap-1.5 hover:text-white transition-colors">
           <Bookmark size={13} /> Bookmarks
         </button>
         <button onClick={() => onNavigate("cinder://history")} className="flex items-center gap-1.5 hover:text-white transition-colors">
           <History size={13} /> History
+        </button>
+        <button onClick={() => onNavigate("cinder://extensions")} className="flex items-center gap-1.5 hover:text-white transition-colors">
+          <Puzzle size={13} /> Extensions
         </button>
         <button onClick={() => onNavigate("cinder://settings")} className="flex items-center gap-1.5 hover:text-white transition-colors">
           <Settings size={13} /> Appearance &amp; Settings
@@ -195,7 +253,17 @@ export default function StartHub({ onNavigate }) {
               <h2 className="text-base font-semibold text-white">Add Bookmark</h2>
               <div className="space-y-2.5">
                 <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Title (optional)" className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white outline-none focus:border-white/30" />
-                <input value={newUrl} onChange={(e) => setNewUrl(e.target.value)} placeholder="https://example.com" required className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white outline-none focus:border-white/30" />
+                <input
+                  value={newUrl}
+                  onChange={(e) => {
+                    setNewUrl(e.target.value);
+                    setUrlError("");
+                  }}
+                  placeholder="https://example.com"
+                  required
+                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-sm text-white outline-none focus:border-white/30"
+                />
+                {urlError && <p className="text-[11px] text-red-400">{urlError}</p>}
               </div>
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setAdding(false)} className="px-3 py-1.5 rounded-lg text-xs text-white/70 hover:bg-white/5">Cancel</button>

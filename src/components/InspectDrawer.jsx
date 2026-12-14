@@ -2,22 +2,54 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CodeXml, Activity, HardDrive, X } from "lucide-react";
 
+const VOID_TAGS = /^<(br|hr|img|input|meta|link|source|area|base|col|embed|wbr|param|track)\b/i;
+
 function formatHtml(raw) {
   const html = raw.slice(0, 80000);
   let out = "";
   let depth = 0;
   let i = 0;
+
   while (i < html.length) {
     if (html[i] === "<") {
+      // HTML comment
+      if (html.startsWith("<!--", i)) {
+        const end = html.indexOf("-->", i + 4);
+        const comment = end === -1 ? html.slice(i) : html.slice(i, end + 3);
+        out += `${out && !out.endsWith("\n") ? "\n" : ""}${"  ".repeat(depth)}${comment}`;
+        i = end === -1 ? html.length : end + 3;
+        continue;
+      }
+
       const end = html.indexOf(">", i);
-      if (end === -1) { out += html.slice(i); break; }
+      if (end === -1) {
+        out += html.slice(i);
+        break;
+      }
       const tag = html.slice(i, end + 1);
       const isClose = /^<\//.test(tag);
-      const isSelf = /\/>$/.test(tag) || /^<(br|hr|img|input|meta|link|source|area|base|col|embed|wbr)\b/i.test(tag);
+      const isDecl = /^<!/.test(tag);
+      const isSelf = isDecl || /\/>$/.test(tag) || VOID_TAGS.test(tag);
+
       if (isClose) depth = Math.max(0, depth - 1);
       out += `${out && !out.endsWith("\n") ? "\n" : ""}${"  ".repeat(depth)}${tag}`;
       if (!isClose && !isSelf) depth += 1;
       i = end + 1;
+
+      // Keep <script> and <style> raw bodies intact so `<` or `>` inside JS/CSS doesn't break formatting
+      const rawTagMatch = !isClose && !isSelf ? tag.match(/^<(script|style)\b/i) : null;
+      if (rawTagMatch) {
+        const closeRe = new RegExp(`</${rawTagMatch[1]}\\s*>`, "i");
+        const rest = html.slice(i);
+        const match = closeRe.exec(rest);
+        if (match) {
+          const body = rest.slice(0, match.index).trim();
+          if (body) out += `\n${"  ".repeat(depth)}${body.slice(0, 4000)}${body.length > 4000 ? "\n  /* ...trimmed */" : ""}`;
+          depth = Math.max(0, depth - 1);
+          out += `\n${"  ".repeat(depth)}${match[0]}`;
+          i += match.index + match[0].length;
+        }
+      }
     } else {
       const next = html.indexOf("<", i);
       const text = (next === -1 ? html.slice(i) : html.slice(i, next)).replace(/\s+/g, " ").trim();
@@ -28,12 +60,8 @@ function formatHtml(raw) {
   return out.trim();
 }
 
-function readActiveFrameSource() {
+function readActiveFrameSource(frame) {
   try {
-    const frame = Array.from(document.querySelectorAll("iframe")).find((el) => {
-      const r = el.getBoundingClientRect();
-      return r.width > 40 && r.height > 40 && getComputedStyle(el).display !== "none";
-    });
     if (!frame) return { source: "", note: "No active page frame found." };
     const doc = frame.contentDocument;
     if (!doc?.documentElement) {
@@ -42,26 +70,38 @@ function readActiveFrameSource() {
     const raw = doc.documentElement.outerHTML || "";
     return {
       source: formatHtml(raw),
-      note: raw.length > 80000 ? "Source trimmed for display." : "Read-only page source.",
+      note: raw.length > 80000 ? "Source trimmed to 80 KB for display." : "Read-only active page source.",
     };
   } catch {
     return { source: "", note: "Unable to read this frame." };
   }
 }
 
-function getSpeedStats() {
-  const nav = performance.getEntriesByType("navigation")[0];
-  const paints = performance.getEntriesByType("paint");
-  const resources = performance.getEntriesByType("resource");
+function getSpeedStats(frame) {
+  let perf = window.performance;
+  let scopeNote = "Cinder shell timing.";
+  try {
+    if (frame?.contentWindow?.performance) {
+      perf = frame.contentWindow.performance;
+      scopeNote = "Active proxied page timing.";
+    }
+  } catch {}
+
+  const nav = perf.getEntriesByType("navigation")[0];
+  const paints = perf.getEntriesByType("paint");
+  const resources = perf.getEntriesByType("resource");
   const fcp = paints.find((p) => p.name === "first-contentful-paint");
-  return [
-    ["DOM ready", nav ? `${Math.round(nav.domContentLoadedEventEnd)} ms` : "—"],
-    ["Load", nav ? `${Math.round(nav.loadEventEnd)} ms` : "—"],
-    ["TTFB", nav ? `${Math.round(nav.responseStart)} ms` : "—"],
-    ["FCP", fcp ? `${Math.round(fcp.startTime)} ms` : "—"],
-    ["Resources", String(resources.length)],
-    ["Transfer", nav ? `${Math.round((nav.transferSize || 0) / 1024)} KB` : "—"],
-  ];
+  return {
+    rows: [
+      ["DOM ready", nav && nav.domContentLoadedEventEnd > 0 ? `${Math.round(nav.domContentLoadedEventEnd)} ms` : "—"],
+      ["Load", nav && nav.loadEventEnd > 0 ? `${Math.round(nav.loadEventEnd)} ms` : "—"],
+      ["TTFB", nav && nav.responseStart > 0 ? `${Math.round(nav.responseStart)} ms` : "—"],
+      ["FCP", fcp ? `${Math.round(fcp.startTime)} ms` : "—"],
+      ["Resources", String(resources.length)],
+      ["Transfer", nav ? `${Math.round((nav.transferSize || 0) / 1024)} KB` : "—"],
+    ],
+    note: scopeNote,
+  };
 }
 
 function getMemoryStats() {
@@ -79,11 +119,11 @@ function getMemoryStats() {
   };
 }
 
-export default function InspectDrawer({ open, onClose, url, title }) {
+export default function InspectDrawer({ open, onClose, url, title, getActiveFrame }) {
   const [tab, setTab] = useState("source");
   const [source, setSource] = useState("");
   const [note, setNote] = useState("");
-  const [speed, setSpeed] = useState([]);
+  const [speed, setSpeed] = useState({ rows: [], note: "" });
   const [memory, setMemory] = useState({ rows: [], note: "" });
 
   const isWeb = !!url && (url.startsWith("http://") || url.startsWith("https://"));
@@ -91,17 +131,18 @@ export default function InspectDrawer({ open, onClose, url, title }) {
   useEffect(() => {
     if (!open) return;
     setTab("source");
+    const frame = getActiveFrame?.() || null;
     if (!isWeb) {
       setSource("");
       setNote("Open a web page to inspect its source.");
     } else {
-      const res = readActiveFrameSource();
+      const res = readActiveFrameSource(frame);
       setSource(res.source);
       setNote(res.note);
     }
-    setSpeed(getSpeedStats());
+    setSpeed(getSpeedStats(isWeb ? frame : null));
     setMemory(getMemoryStats());
-  }, [open, url, isWeb]);
+  }, [open, url, isWeb, getActiveFrame]);
 
   return (
     <AnimatePresence>
@@ -142,10 +183,11 @@ export default function InspectDrawer({ open, onClose, url, title }) {
                   key={t.id}
                   onClick={() => {
                     setTab(t.id);
-                    if (t.id === "speed") setSpeed(getSpeedStats());
+                    const frame = getActiveFrame?.() || null;
+                    if (t.id === "speed") setSpeed(getSpeedStats(isWeb ? frame : null));
                     if (t.id === "memory") setMemory(getMemoryStats());
                     if (t.id === "source" && isWeb) {
-                      const res = readActiveFrameSource();
+                      const res = readActiveFrameSource(frame);
                       setSource(res.source);
                       setNote(res.note);
                     }
@@ -178,12 +220,13 @@ export default function InspectDrawer({ open, onClose, url, title }) {
 
               {tab === "speed" && (
                 <div className="rounded-xl p-3 space-y-2 bg-black/90 border border-white/[0.08]">
-                  {speed.map(([k, v]) => (
+                  {speed.rows.map(([k, v]) => (
                     <div key={k} className="flex justify-between text-[12px]">
                       <span className="text-white/45">{k}</span>
                       <span className="font-mono text-white/90">{v}</span>
                     </div>
                   ))}
+                  {speed.note && <p className="text-[11px] text-white/40 pt-1">{speed.note}</p>}
                 </div>
               )}
 

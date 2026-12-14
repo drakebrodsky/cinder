@@ -7,7 +7,7 @@ export default defineConfig({
     port: 5173,
     headers: {
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Cross-Origin-Embedder-Policy": "require-corp",
+      "Cross-Origin-Embedder-Policy": "credentialless",
     },
     proxy: {
       "/wisp/": {
@@ -15,6 +15,18 @@ export default defineConfig({
         ws: true,
       },
       "/api/": {
+        target: "http://localhost:8080",
+      },
+      "/uv/": {
+        target: "http://localhost:8080",
+      },
+      "/baremux/": {
+        target: "http://localhost:8080",
+      },
+      "/epoxy/": {
+        target: "http://localhost:8080",
+      },
+      "/libcurl/": {
         target: "http://localhost:8080",
       },
     },
