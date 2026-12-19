@@ -1,16 +1,18 @@
 import { motion, AnimatePresence, Reorder } from "framer-motion";
-import { Plus, X, Pin, SquareSplitHorizontal } from "lucide-react";
+import { Plus, X, Pin, SquareSplitHorizontal, Gamepad2, Music2 } from "lucide-react";
 
 export default function HorizontalTabBar({
   pinnedTabs,
   unpinnedTabs,
   activeTabId,
+  presence,
   onSelect,
   onClose,
   onTogglePin,
   onToggleSplit,
   onReorder,
   onAddTab,
+  onNavigate,
 }) {
   const allTabs = [...pinnedTabs, ...unpinnedTabs];
   const ids = allTabs.map((t) => t.id);
@@ -143,14 +145,45 @@ export default function HorizontalTabBar({
         </AnimatePresence>
       </Reorder.Group>
 
-      <button
-        type="button"
-        onClick={() => onAddTab()}
-        title="New tab"
-        className="shrink-0 w-7 h-7 mb-1 rounded-full flex items-center justify-center text-white/70 hover:bg-white/10 hover:text-white transition-colors"
-      >
-        <Plus size={15} />
-      </button>
+      <div className="flex items-center gap-1 mb-1 shrink-0">
+        <button
+          type="button"
+          onClick={() => onAddTab()}
+          title="New tab"
+          className="w-7 h-7 rounded-full flex items-center justify-center text-white/70 hover:bg-white/10 hover:text-white transition-colors"
+        >
+          <Plus size={15} />
+        </button>
+        {onNavigate && (
+          <>
+            <button
+              type="button"
+              onClick={() => onNavigate("cinder://games")}
+              title="Games Catalog"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-white/65 hover:bg-white/10 hover:text-white transition-colors"
+            >
+              <Gamepad2 size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate("cinder://music")}
+              title="Music & Radio"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-white/65 hover:bg-white/10 hover:text-white transition-colors"
+            >
+              <Music2 size={14} />
+            </button>
+          </>
+        )}
+        {presence && (
+          <span
+            title={`Live users online (Peak: ${presence.peak})`}
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 ml-1 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono text-white/75"
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${presence.connected ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
+            {presence.online}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

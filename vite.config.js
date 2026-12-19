@@ -29,6 +29,21 @@ export default defineConfig({
       "/libcurl/": {
         target: "http://localhost:8080",
       },
+      "/stores/": {
+        target: "http://localhost:8080",
+      },
+      "/g": {
+        target: "https://games.drakebrodsky.dev",
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/g/, ""),
+        configure: (proxy) => {
+          proxy.on("proxyRes", (proxyRes) => {
+            delete proxyRes.headers["x-frame-options"];
+            delete proxyRes.headers["content-security-policy"];
+            delete proxyRes.headers["content-security-policy-report-only"];
+          });
+        },
+      },
     },
   },
 });

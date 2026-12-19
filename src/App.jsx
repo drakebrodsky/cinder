@@ -2,7 +2,9 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Trash2, Plus, RotateCw, AlertTriangle } from "lucide-react";
 import { useTabs, getFavicon } from "./hooks/useTabs";
-import { initProxy, reloadProxy, encodeProxyUrl, decodeProxyUrl } from "./proxy";
+import { usePresence } from "./hooks/usePresence";
+import { MusicProvider } from "./context/MusicContext";
+import { initProxy, reloadProxy, encodeProxyUrl, decodeProxyUrl, isDirectUrl, toDirectGameUrl } from "./proxy";
 import { applyThemeToDom, getActiveTheme } from "./themes";
 import Sidebar from "./components/Sidebar";
 import HorizontalTabBar from "./components/HorizontalTabBar";
@@ -10,6 +12,10 @@ import AddressBar from "./components/AddressBar";
 import StartHub from "./components/StartHub";
 import SettingsPage from "./components/SettingsPage";
 import ExtensionsPage, { injectUserscriptsIntoFrame } from "./components/ExtensionsPage";
+import GamesPage from "./components/GamesPage";
+import MusicPage from "./components/MusicPage";
+import AdminPage from "./components/AdminPage";
+import GameViewerBar from "./components/GameViewerBar";
 import InspectDrawer from "./components/InspectDrawer";
 import DebugHud from "./components/DebugHud";
 import CommandPalette from "./components/CommandPalette";
@@ -185,12 +191,23 @@ function HistoryPage({ onNavigate }) {
   );
 }
 
-function InternalPage({ url, onNavigate }) {
+function InternalPage({ url, onNavigate, onOpenNewTab, onPlayFullscreen, presence }) {
   if (url === "cinder://settings") return <SettingsPage />;
   if (url === "cinder://extensions") return <ExtensionsPage />;
+  if (url === "cinder://games") {
+    return (
+      <GamesPage
+        onNavigate={(u, title) => onNavigate(u, title, { isGame: !String(u || "").startsWith("cinder://") })}
+        onOpenNewTab={(u, title) => onOpenNewTab(u, title, { isGame: !String(u || "").startsWith("cinder://") })}
+        onPlayFullscreen={onPlayFullscreen}
+      />
+    );
+  }
+  if (url === "cinder://music") return <MusicPage />;
+  if (url === "cinder://admin") return <AdminPage onNavigate={onNavigate} presence={presence} />;
   if (url === "cinder://bookmarks") return <BookmarksPage onNavigate={onNavigate} />;
   if (url === "cinder://history") return <HistoryPage onNavigate={onNavigate} />;
-  return <StartHub onNavigate={onNavigate} />;
+  return <StartHub onNavigate={onNavigate} presence={presence} />;
 }
 
 function TabViewport({
@@ -199,8 +216,12 @@ function TabViewport({
   hasSplit,
   isFocused,
   zoom,
+  presence,
   onFocusPane,
   onNavigate,
+  onOpenNewTab,
+  onPlayFullscreen,
+  onReloadTab,
   onSyncFrame,
   onShortcut,
   registerFrame,
@@ -210,8 +231,16 @@ function TabViewport({
 }) {
   const targetUrl = tab.frameUrl || tab.url;
   const isInternal = !targetUrl || targetUrl.startsWith("cinder://");
-  const frameSrc = isInternal ? "" : encodeProxyUrl(targetUrl);
+  const isDirectFrame = !isInternal && isDirectUrl(targetUrl);
+  const isGameTab =
+    !isInternal &&
+    (Boolean(tab.isGame) ||
+      targetUrl.startsWith("/g/games/") ||
+      targetUrl.startsWith("/stores/html/"));
+  const frameSrc = isInternal ? "" : isDirectFrame ? toDirectGameUrl(targetUrl) : encodeProxyUrl(targetUrl);
   const isVisible = paneRole === "main" || paneRole === "split";
+  const gameWrapperRef = useRef(null);
+  const localIframeRef = useRef(null);
 
   const positionStyle =
     paneRole === "split"
@@ -235,69 +264,82 @@ function TabViewport({
     let decodedUrl = tab.url;
     let pageTitle = "";
 
+    if (isGameTab && isVisible) {
+      requestAnimationFrame(() => {
+        try {
+          iframe.focus();
+          iframe.contentWindow?.focus?.();
+        } catch {}
+      });
+    }
+
     try {
       const win = iframe.contentWindow;
       const doc = iframe.contentDocument;
 
-      if (win?.location) {
-        const current = decodeProxyUrl(
-          win.location.pathname + win.location.search + win.location.hash
-        );
-        if (current) decodedUrl = current;
-      }
-      if (doc?.title) pageTitle = doc.title;
+      if (!isDirectFrame) {
+        if (win?.location) {
+          const current = decodeProxyUrl(
+            win.location.pathname + win.location.search + win.location.hash
+          );
+          if (current) decodedUrl = current;
+        }
+        if (doc?.title) pageTitle = doc.title;
 
-      onSyncFrame(tab.id, { url: decodedUrl, title: pageTitle });
-      injectUserscriptsIntoFrame(iframe, decodedUrl);
+        onSyncFrame(tab.id, { url: decodedUrl, title: pageTitle });
+        injectUserscriptsIntoFrame(iframe, decodedUrl);
+      }
 
       if (win && !win.__cinderHooked) {
         win.__cinderHooked = true;
 
-        const syncNow = () => {
-          try {
-            const liveUrl = decodeProxyUrl(
-              win.location.pathname + win.location.search + win.location.hash
-            );
-            onSyncFrame(tab.id, {
-              url: liveUrl || decodedUrl,
-              title: win.document?.title || "",
-            });
-          } catch {}
-        };
-
-        // Sync SPA navigations
-        const origPush = win.history?.pushState;
-        if (typeof origPush === "function") {
-          win.history.pushState = function (...args) {
-            const ret = origPush.apply(this, args);
-            syncNow();
-            return ret;
-          };
-        }
-        const origReplace = win.history?.replaceState;
-        if (typeof origReplace === "function") {
-          win.history.replaceState = function (...args) {
-            const ret = origReplace.apply(this, args);
-            syncNow();
-            return ret;
-          };
-        }
-        win.addEventListener("popstate", syncNow);
-        win.addEventListener("hashchange", syncNow);
-
-        // Observe dynamic <title> updates in SPAs
-        if (doc?.head) {
-          const observer = new MutationObserver(() => {
+        if (!isDirectFrame) {
+          const syncNow = () => {
             try {
-              if (doc.title) {
-                const liveUrl = decodeProxyUrl(
-                  win.location.pathname + win.location.search + win.location.hash
-                );
-                onSyncFrame(tab.id, { url: liveUrl || decodedUrl, title: doc.title });
-              }
+              const liveUrl = decodeProxyUrl(
+                win.location.pathname + win.location.search + win.location.hash
+              );
+              onSyncFrame(tab.id, {
+                url: liveUrl || decodedUrl,
+                title: win.document?.title || "",
+              });
             } catch {}
-          });
-          observer.observe(doc.head, { subtree: true, childList: true, characterData: true });
+          };
+
+          // Sync SPA navigations
+          const origPush = win.history?.pushState;
+          if (typeof origPush === "function") {
+            win.history.pushState = function (...args) {
+              const ret = origPush.apply(this, args);
+              syncNow();
+              return ret;
+            };
+          }
+          const origReplace = win.history?.replaceState;
+          if (typeof origReplace === "function") {
+            win.history.replaceState = function (...args) {
+              const ret = origReplace.apply(this, args);
+              syncNow();
+              return ret;
+            };
+          }
+          win.addEventListener("popstate", syncNow);
+          win.addEventListener("hashchange", syncNow);
+
+          // Observe dynamic <title> updates in SPAs
+          if (doc?.head) {
+            const observer = new MutationObserver(() => {
+              try {
+                if (doc.title) {
+                  const liveUrl = decodeProxyUrl(
+                    win.location.pathname + win.location.search + win.location.hash
+                  );
+                  onSyncFrame(tab.id, { url: liveUrl || decodedUrl, title: doc.title });
+                }
+              } catch {}
+            });
+            observer.observe(doc.head, { subtree: true, childList: true, characterData: true });
+          }
         }
 
         // Focus pane when interacting inside the iframe
@@ -305,7 +347,7 @@ function TabViewport({
           onFocusPane();
         });
 
-        // Forward shell keyboard shortcuts from inside proxied pages
+        // Forward shell keyboard shortcuts from inside frames
         win.addEventListener("keydown", (ev) => {
           const key = ev.key?.toLowerCase();
           const mod = ev.ctrlKey || ev.metaKey;
@@ -316,7 +358,7 @@ function TabViewport({
         });
       }
     } catch {
-      injectUserscriptsIntoFrame(iframe, tab.url);
+      if (!isDirectFrame) injectUserscriptsIntoFrame(iframe, tab.url);
     }
   };
 
@@ -354,14 +396,20 @@ function TabViewport({
               transition={{ duration: 0.18, ease: EASE }}
               className="absolute inset-0"
             >
-              <InternalPage url={tab.url} onNavigate={(u) => onNavigate(u, "push", tab.id)} />
+              <InternalPage
+                url={tab.url}
+                onNavigate={(u, title, opts) => onNavigate(u, "push", tab.id, title, opts)}
+                onOpenNewTab={onOpenNewTab}
+                onPlayFullscreen={(u, title) => onPlayFullscreen(u, tab.id, title)}
+                presence={presence}
+              />
             </motion.div>
           </AnimatePresence>
-        ) : proxyState.status === "loading" ? (
+        ) : !isDirectFrame && proxyState.status === "loading" ? (
           <div className="w-full h-full flex items-center justify-center bg-transparent text-xs text-white/50">
             Starting proxy...
           </div>
-        ) : proxyState.status === "error" ? (
+        ) : !isDirectFrame && proxyState.status === "error" ? (
           <div className="w-full h-full flex items-center justify-center p-6 bg-transparent">
             <div className="glass-card rounded-2xl p-6 max-w-md text-center space-y-3">
               <AlertTriangle size={22} style={{ color: "var(--theme-accent)" }} className="mx-auto" />
@@ -377,22 +425,39 @@ function TabViewport({
             </div>
           </div>
         ) : (
-          <iframe
-            ref={(el) => registerFrame(tab.id, el)}
-            key={`${tab.id}-${reloadCount}`}
-            src={frameSrc}
-            title={tab.title}
-            onLoad={handleFrameLoad}
-            className="w-full h-full border-none bg-white"
-          />
+          <div ref={gameWrapperRef} className="relative w-full h-full bg-black">
+            <iframe
+              ref={(el) => {
+                localIframeRef.current = el;
+                registerFrame(tab.id, el);
+              }}
+              key={`${tab.id}-${reloadCount}`}
+              src={frameSrc}
+              title={tab.title}
+              onLoad={handleFrameLoad}
+              allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write"
+              className="w-full h-full border-none bg-white"
+            />
+            {isGameTab && (
+              <GameViewerBar
+                title={tab.title}
+                gameKey={`${tab.id}-${targetUrl}`}
+                containerRef={gameWrapperRef}
+                iframeRef={localIframeRef}
+                onReload={() => onReloadTab(tab.id)}
+                onBackToCatalog={() => onNavigate("cinder://games", "push", tab.id)}
+              />
+            )}
+          </div>
         )}
       </div>
     </motion.div>
   );
 }
 
-export default function App() {
+function AppShell() {
   const browser = useTabs();
+  const presence = usePresence();
   const [zoom, setZoom] = useState(100);
   const [tabReloads, setTabReloads] = useState({});
   const [proxyState, setProxyState] = useState({ status: "loading", error: "" });
@@ -433,6 +498,16 @@ export default function App() {
     if (document.fullscreenElement) document.exitFullscreen();
     else contentRef.current.requestFullscreen().catch(() => {});
   }, []);
+
+  const handlePlayFullscreen = useCallback(
+    (url, tabId, title = "") => {
+      browser.navigate(url, "push", tabId, title, { isGame: true });
+      if (contentRef.current && !document.fullscreenElement) {
+        contentRef.current.requestFullscreen().catch(() => {});
+      }
+    },
+    [browser.navigate]
+  );
 
   const handleGlobalShortcut = useCallback(
     ({ key, rawKey, ctrlKey, metaKey, shiftKey }) => {
@@ -478,20 +553,28 @@ export default function App() {
     return iframeRefs.current.get(browser.focusedTabId) || null;
   }, [browser.focusedTabId]);
 
-  const handleReload = async () => {
-    const targetId = browser.focusedTab?.id;
-    if (!targetId) return;
-    if (proxyState.status !== "ready") {
-      const res = await reloadProxy();
-      setProxyState(
-        res.ok
-          ? { status: "ready", error: "" }
-          : { status: "error", error: res.error || "Proxy failed to initialize." }
-      );
-      if (!res.ok) return;
-    }
-    setTabReloads((prev) => ({ ...prev, [targetId]: (prev[targetId] || 0) + 1 }));
-  };
+  const handleReloadTab = useCallback(
+    async (explicitTabId = null) => {
+      const targetTab = explicitTabId
+        ? browser.tabs.find((t) => t.id === explicitTabId)
+        : browser.focusedTab;
+      if (!targetTab?.id) return;
+      const isDirect = isDirectUrl(targetTab.frameUrl || targetTab.url);
+      if (!isDirect && proxyState.status !== "ready") {
+        const res = await reloadProxy();
+        setProxyState(
+          res.ok
+            ? { status: "ready", error: "" }
+            : { status: "error", error: res.error || "Proxy failed to initialize." }
+        );
+        if (!res.ok) return;
+      }
+      setTabReloads((prev) => ({ ...prev, [targetTab.id]: (prev[targetTab.id] || 0) + 1 }));
+    },
+    [browser.focusedTab, browser.tabs, proxyState.status]
+  );
+
+  const handleReload = () => handleReloadTab();
 
   const safeWallpaper = getSafeWallpaperUrl(theme.wallpaper);
 
@@ -520,6 +603,8 @@ export default function App() {
             pinnedTabs={browser.pinnedTabs}
             unpinnedTabs={browser.unpinnedTabs}
             activeTabId={browser.focusedTabId}
+            activeUrl={browser.focusedTab?.url}
+            presence={presence}
             collapsed={browser.sidebarCollapsed}
             onSelect={browser.selectTab}
             onClose={browser.closeTab}
@@ -538,17 +623,20 @@ export default function App() {
               pinnedTabs={browser.pinnedTabs}
               unpinnedTabs={browser.unpinnedTabs}
               activeTabId={browser.focusedTabId}
+              presence={presence}
               onSelect={browser.selectTab}
               onClose={browser.closeTab}
               onTogglePin={browser.togglePin}
               onToggleSplit={browser.toggleSplit}
               onReorder={browser.reorderTabs}
               onAddTab={browser.addTab}
+              onNavigate={browser.navigate}
             />
           )}
 
           <AddressBar
             activeTab={browser.focusedTab}
+            showMusicPill={horizontalTabs}
             onNavigate={browser.navigate}
             onBack={browser.goBack}
             onForward={browser.goForward}
@@ -579,8 +667,12 @@ export default function App() {
                   hasSplit={Boolean(browser.splitTab)}
                   isFocused={isFocused}
                   zoom={zoom}
+                  presence={presence}
                   onFocusPane={() => browser.setFocusedPane(isSplit ? "split" : "main")}
                   onNavigate={browser.navigate}
+                  onOpenNewTab={browser.addTab}
+                  onPlayFullscreen={handlePlayFullscreen}
+                  onReloadTab={handleReloadTab}
                   onSyncFrame={browser.syncTabFromFrame}
                   onShortcut={handleGlobalShortcut}
                   registerFrame={registerFrame}
@@ -633,5 +725,13 @@ export default function App() {
       />
       <DebugHud enabled={debugHud} />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <MusicProvider>
+      <AppShell />
+    </MusicProvider>
   );
 }

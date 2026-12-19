@@ -13,12 +13,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  event.respondWith(
-    (async () => {
-      if (sw.route(event)) {
-        return await sw.fetch(event);
-      }
-      return await fetch(event.request);
-    })()
-  );
+  if (sw.route(event)) {
+    event.respondWith(sw.fetch(event));
+  }
 });

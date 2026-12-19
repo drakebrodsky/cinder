@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ember Breaker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(ellipse 80% 55% at 50% -10%, rgba(192, 132, 252, 0.18), transparent 65%), #090512;
+      color: #fff; font-family: system-ui, sans-serif; gap: 12px; padding: 16px;
+    }
+    .hud { width: min(640px, 100%); display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 22px; font-weight: 800; color: #c084fc; }
+    .stats { display: flex; gap: 10px; font-family: monospace; font-size: 13px; }
+    .stats span { background: rgba(255,255,255,0.06); border: 1px solid rgba(192,132,252,0.25); padding: 5px 10px; border-radius: 10px; }
+    canvas {
+      width: min(640px, 95vw); aspect-ratio: 4 / 3; border-radius: 16px;
+      border: 1px solid rgba(192,132,252,0.25); background: rgba(0,0,0,0.68);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .hint { font-size: 12px; opacity: .6; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <h1>EMBER BREAKER</h1>
+    <div class="stats">
+      <span>SCORE <b id="s">0</b></span>
+      <span>STAGE <b id="st">1</b></span>
+      <span>LIVES <b id="l">3</b></span>
+    </div>
+  </div>
+  <canvas id="c" width="640" height="480"></canvas>
+  <div class="hint">Move mouse or Left/Right arrows • Click or Space to restart</div>
+  <script>
+    const c = document.getElementById("c"), ctx = c.getContext("2d");
+    const sEl = document.getElementById("s"), stEl = document.getElementById("st"), lEl = document.getElementById("l");
+    const ROW_COLORS = ["#f472b6", "#c084fc", "#818cf8", "#38bdf8", "#fb923c"];
+    let paddle, balls, bricks, particles, score, lives, stage, keys = {}, over = false;
+
+    function buildStage() {
+      bricks = [];
+      const rows = Math.min(6, 4 + Math.floor(stage / 2)), cols = 9;
+      const bw = 60, bh = 20, pad = 6, offX = (640 - (cols * bw + (cols - 1) * pad)) / 2;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          bricks.push({ x: offX + col * (bw + pad), y: 48 + r * (bh + pad), w: bw, h: bh, hp: r === 0 && stage > 1 ? 2 : 1, color: ROW_COLORS[r % ROW_COLORS.length] });
+        }
+      }
+      const spd = 4.2 + Math.min(2.6, stage * 0.35);
+      balls = [{ x: 320, y: 390, dx: spd * 0.7, dy: -spd, r: 7 }];
+    }
+    function reset() {
+      paddle = { x: 265, y: 444, w: 110, h: 12 };
+      particles = []; score = 0; lives = 3; stage = 1; over = false;
+      buildStage(); syncHud();
+    }
+    function syncHud() { sEl.textContent = score; stEl.textContent = stage; lEl.textContent = lives; }
+    function burst(x, y, color) {
+      for (let i = 0; i < 10; i++) {
+        const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 3;
+        particles.push({ x, y, dx: Math.cos(a) * v, dy: Math.sin(a) * v, life: 1, color });
+      }
+    }
+    function loop() {
+      ctx.fillStyle = "rgba(9, 5, 18, 0.45)";
+      ctx.fillRect(0, 0, 640, 480);
+
+      if (!over) {
+        if (keys.ArrowLeft || keys.a) paddle.x -= 7;
+        if (keys.ArrowRight || keys.d) paddle.x += 7;
+        paddle.x = Math.max(8, Math.min(640 - paddle.w - 8, paddle.x));
+
+        balls.forEach((b) => {
+          b.x += b.dx; b.y += b.dy;
+          if (b.x < b.r || b.x > 640 - b.r) b.dx *= -1;
+          if (b.y < b.r) b.dy *= -1;
+          if (b.y + b.r >= paddle.y && b.y - b.r <= paddle.y + paddle.h && b.x >= paddle.x && b.x <= paddle.x + paddle.w && b.dy > 0) {
+            const hit = (b.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+            const speed = Math.hypot(b.dx, b.dy);
+            const angle = hit * 1.15;
+            b.dx = Math.sin(angle) * speed;
+            b.dy = -Math.cos(angle) * speed;
+          }
+          for (let i = bricks.length - 1; i >= 0; i--) {
+            const br = bricks[i];
+            if (b.x + b.r > br.x && b.x - b.r < br.x + br.w && b.y + b.r > br.y && b.y - b.r < br.y + br.h) {
+              b.dy *= -1; br.hp--; score += 20;
+              burst(br.x + br.w / 2, br.y + br.h / 2, br.color);
+              if (br.hp <= 0) bricks.splice(i, 1);
+              syncHud(); break;
+            }
+          }
+        });
+        balls = balls.filter((b) => b.y < 500);
+        if (!balls.length) {
+          lives--; syncHud();
+          if (lives <= 0) over = true;
+          else balls = [{ x: paddle.x + paddle.w / 2, y: 390, dx: 3, dy: -4.2, r: 7 }];
+        }
+        if (!bricks.length) { stage++; buildStage(); syncHud(); }
+      }
+
+      bricks.forEach((br) => {
+        ctx.fillStyle = br.color; ctx.globalAlpha = br.hp > 1 ? 1 : 0.85;
+        ctx.beginPath(); ctx.roundRect(br.x, br.y, br.w, br.h, 5); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 14; ctx.shadowColor = "#c084fc"; ctx.fillStyle = "#e9d5ff";
+      ctx.beginPath(); ctx.roundRect(paddle.x, paddle.y, paddle.w, paddle.h, 6); ctx.fill();
+      balls.forEach((b) => {
+        ctx.shadowColor = "#fb923c"; ctx.fillStyle = "#fde68a";
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.shadowBlur = 0;
+      particles = particles.filter((p) => p.life > 0.05);
+      particles.forEach((p) => {
+        p.x += p.dx; p.y += p.dy; p.life *= 0.92;
+        ctx.fillStyle = p.color; ctx.globalAlpha = p.life;
+        ctx.fillRect(p.x, p.y, 4, 4);
+      });
+      ctx.globalAlpha = 1;
+
+      if (over) {
+        ctx.fillStyle = "rgba(0,0,0,0.68)"; ctx.fillRect(0, 0, 640, 480);
+        ctx.fillStyle = "#fff"; ctx.font = "bold 30px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("GAME OVER", 320, 225);
+        ctx.font = "14px monospace"; ctx.fillStyle = "#c084fc";
+        ctx.fillText("Click or press Space to play again", 320, 258);
+      }
+      requestAnimationFrame(loop);
+    }
+    c.addEventListener("mousemove", (e) => {
+      const r = c.getBoundingClientRect();
+      paddle.x = ((e.clientX - r.left) / r.width) * 640 - paddle.w / 2;
+    });
+    c.addEventListener("click", () => { if (over) reset(); });
+    window.addEventListener("keydown", (e) => {
+      keys[e.key] = true; keys[e.key.toLowerCase()] = true;
+      if (e.key === " " && over) reset();
+    });
+    window.addEventListener("keyup", (e) => { keys[e.key] = false; keys[e.key.toLowerCase()] = false; });
+    reset(); requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

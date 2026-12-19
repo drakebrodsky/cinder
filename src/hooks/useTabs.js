@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import { toDirectGameUrl } from "../proxy";
 
 const SESSION_KEY = "cinder-session";
 
@@ -28,6 +29,7 @@ function makeId() {
 
 export function getFavicon(url) {
   if (!url || url.startsWith("cinder://") || url === "about:blank") return "";
+  if (url.startsWith("/stores/") || url.startsWith("/g/")) return "/favicon.svg";
   try {
     const full = url.startsWith("http") ? url : `https://${url}`;
     return `https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(full)}&size=32`;
@@ -60,7 +62,17 @@ function isIpv4Address(host) {
 export function normalizeInput(raw) {
   let input = String(raw || "").trim();
   if (!input) return "cinder://newtab";
-  if (input.startsWith("cinder://") || input === "about:blank") return input;
+  if (input.startsWith("https://games.drakebrodsky.dev")) {
+    return toDirectGameUrl(input);
+  }
+  if (
+    input.startsWith("cinder://") ||
+    input === "about:blank" ||
+    input.startsWith("/stores/") ||
+    input.startsWith("/g/")
+  ) {
+    return input;
+  }
 
   if (localStorage.getItem("preferHttps") === "true" && input.startsWith("http://")) {
     try {
@@ -112,21 +124,47 @@ export function titleForUrl(url) {
     const name = url.replace("cinder://", "").split("?")[0];
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
+  if (url.startsWith("/stores/html/")) {
+    return url
+      .replace(/^\/stores\/html\//, "")
+      .replace(/\.html?$/i, "")
+      .replace(/[-_]+/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  const gMatch = url.match(/^\/g\/games\/([^/]+)\//i);
+  if (gMatch) {
+    return decodeURIComponent(gMatch[1])
+      .replace(/[-_]+/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
   try {
-    return new URL(url).hostname.replace(/^www\./, "");
+    const parsed = new URL(url);
+    const seraphMatch = parsed.pathname.match(/^\/games\/([^/]+)\//i);
+    if (parsed.origin === "https://games.drakebrodsky.dev" && seraphMatch) {
+      return decodeURIComponent(seraphMatch[1])
+        .replace(/[-_]+/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+    return parsed.hostname.replace(/^www\./, "");
   } catch {
     return url;
   }
 }
 
-function createTab(url = "cinder://newtab") {
+export function isGameUrl(url) {
+  if (!url || typeof url !== "string") return false;
+  return url.startsWith("/g/games/") || url.startsWith("/stores/html/");
+}
+
+function createTab(url = "cinder://newtab", explicitTitle = "", options = {}) {
   return {
     id: makeId(),
     url,
     frameUrl: url,
-    title: titleForUrl(url),
+    title: explicitTitle || titleForUrl(url),
     favicon: getFavicon(url),
     pinned: false,
+    isGame: Boolean(options.isGame) || isGameUrl(url),
     navStack: [url],
     navIndex: 0,
   };
@@ -178,6 +216,7 @@ function loadInitialSession() {
               title: typeof t.title === "string" && t.title ? t.title : titleForUrl(url),
               favicon: getFavicon(url),
               pinned: Boolean(t.pinned),
+              isGame: Boolean(t.isGame) || isGameUrl(url),
               navStack: stack,
               navIndex,
             };
@@ -222,6 +261,7 @@ export function useTabs() {
             url: t.url,
             title: t.title,
             pinned: t.pinned,
+            isGame: Boolean(t.isGame),
             navStack: t.navStack.slice(-20),
             navIndex: Math.min(t.navIndex, Math.max(0, t.navStack.slice(-20).length - 1)),
           })),
@@ -250,9 +290,9 @@ export function useTabs() {
     }));
   }, []);
 
-  const addTab = useCallback((url = "cinder://newtab") => {
+  const addTab = useCallback((url = "cinder://newtab", explicitTitle = "", options = {}) => {
     const normalized = normalizeInput(url);
-    const tab = createTab(normalized);
+    const tab = createTab(normalized, explicitTitle, options);
     setSession((prev) => ({
       ...prev,
       tabs: [...prev.tabs, tab],
@@ -376,8 +416,13 @@ export function useTabs() {
     setSession((prev) => ({ ...prev, splitTabId: null, focusedPane: "main" }));
   }, []);
 
-  const navigate = useCallback((rawUrl, mode = "push", explicitTabId = null) => {
+  const navigate = useCallback((rawUrl, mode = "push", explicitTabId = null, explicitTitle = "", options = {}) => {
     const url = normalizeInput(rawUrl);
+    const resolvedTitle = explicitTitle || titleForUrl(url);
+    const nextIsGame =
+      url.startsWith("cinder://") || url === "about:blank"
+        ? false
+        : Boolean(options.isGame) || isGameUrl(url);
     setSession((prev) => {
       const targetId =
         explicitTabId ||
@@ -403,8 +448,9 @@ export function useTabs() {
             ...t,
             url,
             frameUrl: url,
-            title: titleForUrl(url),
+            title: resolvedTitle,
             favicon: getFavicon(url),
+            isGame: nextIsGame,
             navStack,
             navIndex,
           };
@@ -413,7 +459,7 @@ export function useTabs() {
     });
 
     if (mode === "push") {
-      recordHistory(url, titleForUrl(url));
+      recordHistory(url, resolvedTitle);
     }
   }, []);
 

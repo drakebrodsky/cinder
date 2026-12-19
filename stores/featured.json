@@ -1,0 +1,56 @@
+{
+  "title": "Drake's Picks",
+  "subtitle": "Hand-picked games featured on Cinder",
+  "items": [
+    {
+      "id": "polytrack",
+      "title": "PolyTrack",
+      "url": "https://www.kodub.com/apps/polytrack",
+      "cover": "https://blob-opera.com/wp-content/uploads/2026/05/PolyTrack.webp",
+      "category": "Racing",
+      "categories": [
+        "Racing"
+      ],
+      "libraryId": "web-classics",
+      "libraryName": "Web Classics",
+      "badge": "Featured",
+      "accent": "#38bdf8",
+      "description": "Low-poly high-speed stunt racing with loops, jumps, and custom track editor.",
+      "launchMode": "proxy"
+    },
+    {
+      "id": "seraph-1v1lol",
+      "title": "Veck",
+      "url": "https://veck.io/",
+      "cover": "https://veck.io/background-og.webp",
+      "category": "3D",
+      "categories": [
+        "3D",
+        "Action",
+        "Multiplayer"
+      ],
+      "libraryId": "seraph",
+      "libraryName": "Seraph R2",
+      "badge": "Proxied",
+      "accent": "#fb923c",
+      "description": "Veck.io is heavily inspired by Roblox's \"Rivals\" game.",
+      "launchMode": "direct"
+    },
+    {
+      "id": "seraph-retrobowl",
+      "title": "Retro Bowl",
+      "url": "/g/games/retrobowl/index.html",
+      "cover": "/g/images/thumbnails/retrobowl.jpg",
+      "category": "Arcade",
+      "categories": [
+        "Arcade"
+      ],
+      "libraryId": "seraph",
+      "libraryName": "Seraph R2",
+      "badge": "Proxied",
+      "accent": "#fb923c",
+      "description": "Retro Bowl — hosted on Seraph R2",
+      "launchMode": "direct"
+    }
+  ]
+}

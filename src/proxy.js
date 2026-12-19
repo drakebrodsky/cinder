@@ -89,8 +89,36 @@ export async function reloadProxy() {
   return await initProxy({ force: true });
 }
 
+export const DIRECT_R2_PREFIX = "https://games.drakebrodsky.dev";
+
+export function toDirectGameUrl(url) {
+  if (!url || typeof url !== "string") return url;
+  if (url.startsWith(`${DIRECT_R2_PREFIX}/`)) {
+    return "/g" + url.slice(DIRECT_R2_PREFIX.length);
+  }
+  if (url === DIRECT_R2_PREFIX) {
+    return "/g/";
+  }
+  return url;
+}
+
+export function isDirectUrl(url) {
+  if (!url || typeof url !== "string") return false;
+  return (
+    url.startsWith("/g/") ||
+    url === "/g" ||
+    url.startsWith("/stores/") ||
+    url.startsWith(DIRECT_R2_PREFIX)
+  );
+}
+
 export function encodeProxyUrl(url) {
-  if (!url || url.startsWith("cinder://") || url === "about:blank") return url;
+  if (!url || url.startsWith("cinder://") || url === "about:blank") {
+    return url;
+  }
+  if (isDirectUrl(url)) {
+    return toDirectGameUrl(url);
+  }
   if (window.__uv$config?.encodeUrl) {
     return window.__uv$config.prefix + window.__uv$config.encodeUrl(url);
   }

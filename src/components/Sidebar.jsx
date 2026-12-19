@@ -1,5 +1,9 @@
 import { motion, AnimatePresence, Reorder } from "framer-motion";
-import { PanelLeft, PanelLeftClose, Plus, X, Pin, SquareSplitHorizontal } from "lucide-react";
+import {
+  PanelLeft, PanelLeftClose, Plus, X, Pin, SquareSplitHorizontal,
+  Home, Gamepad2, Music2,
+} from "lucide-react";
+import { MiniPlayer } from "./MiniPlayer";
 
 const EASE = [0.22, 1, 0.36, 1];
 
@@ -125,7 +129,16 @@ function TabGroup({ label, tabs, activeTabId, collapsed, onSelect, onClose, onTo
   );
 }
 
-export default function Sidebar({ pinnedTabs, unpinnedTabs, activeTabId, collapsed, onSelect, onClose, onTogglePin, onToggleSplit, onReorder, onAddTab, onToggleCollapse, onNavigate }) {
+export default function Sidebar({
+  pinnedTabs, unpinnedTabs, activeTabId, activeUrl, presence,
+  collapsed, onSelect, onClose, onTogglePin, onToggleSplit, onReorder, onAddTab, onToggleCollapse, onNavigate,
+}) {
+  const dockItems = [
+    { id: "home", label: "Home", icon: Home, url: "cinder://newtab" },
+    { id: "games", label: "Games", icon: Gamepad2, url: "cinder://games" },
+    { id: "music", label: "Music", icon: Music2, url: "cinder://music" },
+  ];
+
   return (
     <motion.aside
       animate={{ width: collapsed ? 56 : 250 }}
@@ -135,20 +148,33 @@ export default function Sidebar({ pinnedTabs, unpinnedTabs, activeTabId, collaps
       <div className={`flex items-center shrink-0 ${collapsed ? "flex-col justify-center gap-1 py-2.5" : "justify-between px-3 pt-3 pb-2"}`}>
         <AnimatePresence mode="wait">
           {!collapsed && (
-            <motion.button
-              key="brand"
+            <motion.div
+              key="brand-row"
               initial={{ opacity: 0, x: -6 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -6 }}
               transition={{ duration: 0.18, ease: EASE }}
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={() => onNavigate("cinder://newtab")}
-              className="font-cursive text-3xl text-white/95 leading-none pl-1"
-              style={{ textShadow: "0 0 18px color-mix(in srgb, var(--theme-accent) 40%, transparent)" }}
+              className="flex items-center gap-2 min-w-0"
             >
-              cinder
-            </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={() => onNavigate("cinder://newtab")}
+                className="font-cursive text-3xl text-white/95 leading-none pl-1"
+                style={{ textShadow: "0 0 18px color-mix(in srgb, var(--theme-accent) 40%, transparent)" }}
+              >
+                cinder
+              </motion.button>
+              {presence && (
+                <span
+                  title={`Live users online (Peak: ${presence.peak})`}
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono text-white/70 shrink-0"
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${presence.connected ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
+                  {presence.online}
+                </span>
+              )}
+            </motion.div>
           )}
         </AnimatePresence>
         <motion.button
@@ -161,11 +187,55 @@ export default function Sidebar({ pinnedTabs, unpinnedTabs, activeTabId, collaps
           {collapsed ? <PanelLeft size={15} /> : <PanelLeftClose size={15} />}
         </motion.button>
       </div>
+
+      {/* Platform Quick Dock */}
+      <div className={`shrink-0 ${collapsed ? "flex flex-col items-center gap-1 px-1 pb-2" : "grid grid-cols-3 gap-1.5 px-2.5 pb-2"}`}>
+        {dockItems.map((item) => {
+          const isCurrent = activeUrl === item.url;
+          const Icon = item.icon;
+          return (
+            <motion.button
+              key={item.id}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => onNavigate(item.url)}
+              title={item.label}
+              className={
+                collapsed
+                  ? `w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${isCurrent ? "bg-white/12 text-white" : "hover:bg-white/5 text-white/60"}`
+                  : `flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-[11px] font-medium transition-colors border ${
+                      isCurrent ? "bg-white/10 text-white" : "bg-white/[0.03] hover:bg-white/[0.07] text-white/65 border-transparent"
+                    }`
+              }
+              style={
+                isCurrent
+                  ? { borderColor: "color-mix(in srgb, var(--theme-accent) 45%, transparent)" }
+                  : undefined
+              }
+            >
+              <Icon size={13} style={isCurrent ? { color: "var(--theme-accent)" } : undefined} />
+              {!collapsed && <span>{item.label}</span>}
+            </motion.button>
+          );
+        })}
+      </div>
+
       <div className="flex-1 overflow-y-auto scrollbar-none py-1 space-y-2 min-h-0">
         <TabGroup label="Pinned" tabs={pinnedTabs} activeTabId={activeTabId} collapsed={collapsed} onSelect={onSelect} onClose={onClose} onTogglePin={onTogglePin} onToggleSplit={onToggleSplit} onReorder={(ids) => onReorder([...ids, ...unpinnedTabs.map((t) => t.id)])} />
         <TabGroup label="Tabs" tabs={unpinnedTabs} activeTabId={activeTabId} collapsed={collapsed} onSelect={onSelect} onClose={onClose} onTogglePin={onTogglePin} onToggleSplit={onToggleSplit} onReorder={(ids) => onReorder([...pinnedTabs.map((t) => t.id), ...ids])} />
       </div>
-      <div className={`border-t shrink-0 ${collapsed ? "flex justify-center py-2" : "p-2"}`} style={{ borderColor: "var(--theme-border)" }}>
+
+      <MiniPlayer collapsed={collapsed} onOpenHub={() => onNavigate("cinder://music")} />
+
+      <div className={`border-t shrink-0 ${collapsed ? "flex flex-col items-center gap-1.5 py-2" : "p-2"}`} style={{ borderColor: "var(--theme-border)" }}>
+        {collapsed && presence && (
+          <span
+            title={`${presence.online} online (Peak: ${presence.peak})`}
+            className="inline-flex items-center gap-1 text-[9px] font-mono text-white/60"
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${presence.connected ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
+            {presence.online}
+          </span>
+        )}
         <motion.button
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.97 }}

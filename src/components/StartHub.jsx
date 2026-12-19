@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, Plus, Settings, History, Bookmark, Puzzle } from "lucide-react";
+import { Search, Plus, Settings, History, Bookmark, Puzzle, Gamepad2, Music2 } from "lucide-react";
 import { getFavicon } from "../hooks/useTabs";
 import { getActiveTheme } from "../themes";
+import { useMusic } from "../context/MusicContext";
 
 const EASE = [0.22, 1, 0.36, 1];
 
@@ -30,7 +31,8 @@ function loadBookmarks() {
   }
 }
 
-export default function StartHub({ onNavigate }) {
+export default function StartHub({ onNavigate, presence }) {
+  const { isPlaying, currentTrack } = useMusic();
   const [query, setQuery] = useState("");
   const [theme, setTheme] = useState(getActiveTheme);
   const [pulseGlow, setPulseGlow] = useState(false);
@@ -115,6 +117,19 @@ export default function StartHub({ onNavigate }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center px-5 overflow-hidden bg-transparent">
       {theme.showGrid && <div className="absolute inset-0 cinder-grid pointer-events-none" />}
+
+      {presence && (
+        <motion.div
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: EASE }}
+          title={`Peak online this session: ${presence.peak}`}
+          className="absolute bottom-4 left-4 z-10 inline-flex items-center gap-2 px-3 py-1.5 rounded-full glass-card text-[11px] font-mono text-white/80"
+        >
+          <span className={`w-2 h-2 rounded-full ${presence.connected ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
+          <span>{presence.online} online</span>
+        </motion.div>
+      )}
 
       <div className="relative z-10 flex w-full max-w-[520px] flex-col items-center gap-6 text-center">
         <motion.h1
@@ -209,6 +224,34 @@ export default function StartHub({ onNavigate }) {
             <span className="text-[11px] font-medium">Add</span>
           </motion.button>
         </motion.div>
+
+        {/* Platform Hub Quick Launchers */}
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.28, ease: EASE }}
+          className="flex flex-wrap items-center justify-center gap-2.5 pt-1"
+        >
+          <motion.button
+            whileHover={{ y: -2, scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => onNavigate("cinder://games")}
+            className="glass-card flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium text-white/85 hover:text-white"
+          >
+            <Gamepad2 size={14} style={{ color: theme.accent }} />
+            <span>Games Catalog</span>
+          </motion.button>
+          <motion.button
+            whileHover={{ y: -2, scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => onNavigate("cinder://music")}
+            className="glass-card flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium text-white/85 hover:text-white"
+          >
+            <Music2 size={14} style={{ color: theme.accent }} />
+            <span>{isPlaying && currentTrack ? `Playing: ${currentTrack.title}` : "Music & Radio"}</span>
+            {isPlaying && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />}
+          </motion.button>
+        </motion.div>
       </div>
 
       <motion.nav
@@ -217,6 +260,12 @@ export default function StartHub({ onNavigate }) {
         transition={{ duration: 0.4, delay: 0.35, ease: EASE }}
         className="absolute right-4 bottom-4 z-10 flex flex-wrap items-center justify-end gap-4 text-[11px] text-white/60"
       >
+        <button onClick={() => onNavigate("cinder://games")} className="flex items-center gap-1.5 hover:text-white transition-colors">
+          <Gamepad2 size={13} /> Games
+        </button>
+        <button onClick={() => onNavigate("cinder://music")} className="flex items-center gap-1.5 hover:text-white transition-colors">
+          <Music2 size={13} /> Music
+        </button>
         <button onClick={() => onNavigate("cinder://bookmarks")} className="flex items-center gap-1.5 hover:text-white transition-colors">
           <Bookmark size={13} /> Bookmarks
         </button>

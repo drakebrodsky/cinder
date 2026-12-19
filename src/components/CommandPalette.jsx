@@ -3,8 +3,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Search, Plus, Settings, History, Bookmark, Puzzle,
   SquareSplitHorizontal, CodeXml, Palette, Globe, CornerDownLeft,
+  Gamepad2, Music2, Play, Pause, SkipForward, Radio, Shield,
 } from "lucide-react";
 import { THEMES, applyThemeToDom } from "../themes";
+import { CURATED_GAMES } from "../data/games";
+import { CURATED_STATIONS } from "../data/stations";
+import { useMusic } from "../context/MusicContext";
 
 const EASE = [0.22, 1, 0.36, 1];
 
@@ -19,6 +23,7 @@ export default function CommandPalette({
   onToggleSplit,
   onInspect,
 }) {
+  const { isPlaying, currentTrack, togglePlay, nextTrack, playTrack } = useMusic();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const inputRef = useRef(null);
@@ -37,6 +42,14 @@ export default function CommandPalette({
     const quickActions = [
       { id: "act-newtab", group: "Actions", label: "New Tab", icon: Plus, run: () => onNewTab() },
       {
+        id: "act-music-toggle",
+        group: "Music",
+        label: isPlaying ? `Pause Music (${currentTrack?.title || "Radio"})` : `Play Music (${currentTrack?.title || "Radio"})`,
+        icon: isPlaying ? Pause : Play,
+        run: () => togglePlay(),
+      },
+      { id: "act-music-next", group: "Music", label: "Next Radio Station", icon: SkipForward, run: () => nextTrack() },
+      {
         id: "act-split",
         group: "Actions",
         label: "Toggle Split View on Active Tab",
@@ -44,7 +57,10 @@ export default function CommandPalette({
         run: () => activeTabId && onToggleSplit(activeTabId),
       },
       { id: "act-inspect", group: "Actions", label: "Toggle Inspect Drawer", icon: CodeXml, run: () => onInspect() },
-      { id: "nav-home", group: "Pages", label: "Go to Start Hub", icon: Globe, run: () => onNavigate("cinder://newtab") },
+      { id: "nav-home", group: "Platform", label: "Start Hub", icon: Globe, run: () => onNavigate("cinder://newtab") },
+      { id: "nav-games", group: "Platform", label: "Game Stores", icon: Gamepad2, run: () => onNavigate("cinder://games") },
+      { id: "nav-music", group: "Platform", label: "Music & Radio Hub", icon: Music2, run: () => onNavigate("cinder://music") },
+      { id: "nav-admin", group: "Platform", label: "Admin Dashboard", icon: Shield, run: () => onNavigate("cinder://admin") },
       { id: "nav-settings", group: "Pages", label: "Appearance & Settings", icon: Settings, run: () => onNavigate("cinder://settings") },
       { id: "nav-extensions", group: "Pages", label: "Userscripts & Extensions", icon: Puzzle, run: () => onNavigate("cinder://extensions") },
       { id: "nav-bookmarks", group: "Pages", label: "Bookmarks", icon: Bookmark, run: () => onNavigate("cinder://bookmarks") },
@@ -76,7 +92,31 @@ export default function CommandPalette({
       },
     }));
 
-    const combined = [...tabItems, ...quickActions, ...themeItems];
+    const gameItems = q
+      ? CURATED_GAMES.map((g) => ({
+          id: `game-${g.id}`,
+          group: "Games",
+          label: g.title,
+          sub: `${g.category} • ${g.description}`,
+          icon: Gamepad2,
+          accent: g.accent,
+          run: () => onNavigate(g.url),
+        }))
+      : [];
+
+    const stationItems = q
+      ? CURATED_STATIONS.map((s) => ({
+          id: `station-${s.id}`,
+          group: "Radio",
+          label: `Play: ${s.title}`,
+          sub: `${s.genre} • ${s.subtitle}`,
+          icon: Radio,
+          accent: s.accent,
+          run: () => playTrack(s),
+        }))
+      : [];
+
+    const combined = [...tabItems, ...quickActions, ...gameItems, ...stationItems, ...themeItems];
     const filtered = q
       ? combined.filter(
           (item) =>
@@ -97,7 +137,7 @@ export default function CommandPalette({
     }
 
     return filtered;
-  }, [query, tabs, activeTabId, onNewTab, onToggleSplit, onInspect, onNavigate, onSelectTab]);
+  }, [query, tabs, activeTabId, onNewTab, onToggleSplit, onInspect, onNavigate, onSelectTab, isPlaying, currentTrack, togglePlay, nextTrack, playTrack]);
 
   useEffect(() => {
     setSelected(0);

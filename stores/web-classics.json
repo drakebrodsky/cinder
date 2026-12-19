@@ -1,0 +1,249 @@
+[
+  {
+    "id": "polytrack",
+    "title": "PolyTrack",
+    "url": "https://www.kodub.com/apps/polytrack",
+    "category": "Racing",
+    "description": "Low-poly high-speed stunt racing with loops, jumps, and custom track editor.",
+    "accent": "#38bdf8",
+    "badge": "Featured",
+    "featured": true,
+    "launchMode": "proxy",
+    "tags": [
+      "3D",
+      "Time Trial",
+      "Editor"
+    ],
+    "cover": "https://blob-opera.com/wp-content/uploads/2026/05/PolyTrack.webp",
+    "categories": [
+      "Racing"
+    ]
+  },
+  {
+    "id": "slow-roads",
+    "title": "Slow Roads",
+    "url": "https://slowroads.io",
+    "category": "Racing",
+    "description": "Endless procedural zen driving through scenic hills, coasts, and night skies.",
+    "accent": "#fb923c",
+    "badge": "Chill",
+    "launchMode": "proxy",
+    "tags": [
+      "3D",
+      "Procedural",
+      "Endless"
+    ]
+  },
+  {
+    "id": "tetrio",
+    "title": "TETR.IO",
+    "url": "https://tetr.io",
+    "category": "Arcade",
+    "description": "Modern competitive stacker with ultra-responsive controls and multiplayer lobbies.",
+    "accent": "#c084fc",
+    "badge": "Competitive",
+    "launchMode": "proxy",
+    "tags": [
+      "Multiplayer",
+      "Classic"
+    ]
+  },
+  {
+    "id": "krunker",
+    "title": "Krunker.io",
+    "url": "https://krunker.io",
+    "category": "Action",
+    "description": "Fast-paced browser FPS with custom maps, classes, and slide-hop movement.",
+    "accent": "#f97316",
+    "badge": "FPS",
+    "launchMode": "proxy",
+    "tags": [
+      "3D",
+      "Multiplayer",
+      "Shooter"
+    ]
+  },
+  {
+    "id": "shell-shockers",
+    "title": "Shell Shockers",
+    "url": "https://shellshock.io",
+    "category": "Action",
+    "description": "Egg-themed multiplayer 3D arena shooter with multiple classes and game modes.",
+    "accent": "#facc15",
+    "badge": "Multiplayer",
+    "launchMode": "proxy",
+    "tags": [
+      "FPS",
+      "Arena"
+    ]
+  },
+  {
+    "id": "smash-karts",
+    "title": "Smash Karts",
+    "url": "https://smashkarts.io",
+    "category": "Multiplayer",
+    "description": "3D multiplayer kart battle arena packed with power-ups and quick 3-minute rounds.",
+    "accent": "#34d399",
+    "badge": "3D Arena",
+    "launchMode": "proxy",
+    "tags": [
+      "Karts",
+      "Party"
+    ]
+  },
+  {
+    "id": "hexgl",
+    "title": "HexGL",
+    "url": "https://hexgl.bkcore.com/play/",
+    "category": "Racing",
+    "description": "Futuristic Wipeout-inspired WebGL anti-gravity racing game.",
+    "accent": "#22d3ee",
+    "badge": "WebGL",
+    "launchMode": "proxy",
+    "tags": [
+      "Sci-Fi",
+      "Speed"
+    ]
+  },
+  {
+    "id": "slope",
+    "title": "Slope",
+    "url": "https://slopegame.io",
+    "category": "Arcade",
+    "description": "Neon downhill reflex runner — dodge red blocks as the slope accelerates.",
+    "accent": "#4ade80",
+    "badge": "Classic",
+    "launchMode": "proxy",
+    "tags": [
+      "Endless",
+      "Reflex"
+    ]
+  },
+  {
+    "id": "cookie-clicker",
+    "title": "Cookie Clicker",
+    "url": "https://orteil.dashnet.org/cookieclicker/",
+    "category": "Sandbox",
+    "description": "Bake an absurd galactic empire of cookies with upgrades, grandmas, and minigames.",
+    "accent": "#fbbf24",
+    "badge": "Idle",
+    "launchMode": "proxy",
+    "tags": [
+      "Incremental",
+      "Classic"
+    ]
+  },
+  {
+    "id": "sandspiel",
+    "title": "Sandspiel",
+    "url": "https://sandspiel.club",
+    "category": "Sandbox",
+    "description": "Falling-sand physics toy — mix fire, water, plants, lava, and electricity.",
+    "accent": "#f472b6",
+    "badge": "Physics",
+    "launchMode": "proxy",
+    "tags": [
+      "Creative",
+      "Pixel"
+    ]
+  },
+  {
+    "id": "little-alchemy-2",
+    "title": "Little Alchemy 2",
+    "url": "https://littlealchemy2.com",
+    "category": "Puzzle",
+    "description": "Combine basic elements to discover over 700 quirky items and concepts.",
+    "accent": "#a855f7",
+    "badge": "Crafting",
+    "launchMode": "proxy",
+    "tags": [
+      "Relaxing",
+      "Discovery"
+    ]
+  },
+  {
+    "id": "lichess",
+    "title": "Lichess",
+    "url": "https://lichess.org",
+    "category": "Strategy",
+    "description": "Free, open-source online chess with puzzles, blitz matches, and analysis.",
+    "accent": "#e4e4e7",
+    "badge": "Open Source",
+    "launchMode": "proxy",
+    "tags": [
+      "Chess",
+      "Multiplayer"
+    ]
+  },
+  {
+    "id": "gartic-phone",
+    "title": "Gartic Phone",
+    "url": "https://garticphone.com",
+    "category": "Multiplayer",
+    "description": "The hilarious telephone drawing party game to play with friends in browser.",
+    "accent": "#818cf8",
+    "badge": "Party",
+    "launchMode": "proxy",
+    "tags": [
+      "Drawing",
+      "Social"
+    ]
+  },
+  {
+    "id": "skribbl",
+    "title": "Skribbl.io",
+    "url": "https://skribbl.io",
+    "category": "Multiplayer",
+    "description": "Quick-fire multiplayer drawing and guessing rooms.",
+    "accent": "#60a5fa",
+    "badge": "Party",
+    "launchMode": "proxy",
+    "tags": [
+      "Drawing",
+      "Trivia"
+    ]
+  },
+  {
+    "id": "diep",
+    "title": "Diep.io",
+    "url": "https://diep.io",
+    "category": "Action",
+    "description": "Upgrade your geometric tank, pick branching classes, and dominate the arena.",
+    "accent": "#38bdf8",
+    "badge": "Classic .io",
+    "launchMode": "proxy",
+    "tags": [
+      "Tanks",
+      "Multiplayer"
+    ]
+  },
+  {
+    "id": "paper-io",
+    "title": "Paper.io 2",
+    "url": "https://paper-io.com",
+    "category": "Arcade",
+    "description": "Capture territory smoothly while protecting your trail from rival players.",
+    "accent": "#fb7185",
+    "badge": "Arcade",
+    "launchMode": "proxy",
+    "tags": [
+      "Territory",
+      "Quick"
+    ]
+  },
+  {
+    "id": "geofs",
+    "title": "GeoFS",
+    "url": "https://www.geo-fs.com/geofs.php",
+    "category": "Sandbox",
+    "description": "Global multiplayer flight simulator powered by real satellite imagery.",
+    "accent": "#67e8f9",
+    "badge": "Sim",
+    "launchMode": "proxy",
+    "tags": [
+      "Flight",
+      "3D",
+      "Open World"
+    ]
+  }
+]

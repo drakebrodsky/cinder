@@ -3,12 +3,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, ArrowRight, RotateCw, Search, Lock, MoreVertical,
   Plus, X, ZoomIn, ZoomOut, Maximize, Settings, History, Bookmark, Share, CodeXml, Puzzle,
+  Gamepad2, Music2, Shield,
 } from "lucide-react";
+import { AddressBarMusicPill } from "./MiniPlayer";
 
 const EASE = [0.22, 1, 0.36, 1];
 
 export default function AddressBar({
-  activeTab, onNavigate, onBack, onForward, onReload,
+  activeTab, showMusicPill, onNavigate, onBack, onForward, onReload,
   onNewTab, onCloseTab, onCloseAllTabs,
   zoomLevel, onZoomIn, onZoomOut, onResetZoom, onFullscreen, onInspect,
 }) {
@@ -71,7 +73,15 @@ export default function AddressBar({
   }, [input, focused]);
 
   const submit = (val) => { onNavigate(val); setSuggestions([]); setFocused(false); inputRef.current?.blur(); };
-  const isHome = !activeTab?.url || activeTab.url === "cinder://newtab";
+  const activeUrl = activeTab?.url || "";
+  const isHome = !activeUrl || activeUrl === "cinder://newtab";
+  const routeBadge = activeUrl.startsWith("/g/")
+    ? { label: "Proxied", title: "Reverse-proxied through Cinder (/g/*)" }
+    : activeUrl.startsWith("/stores/html/")
+      ? { label: "Hosted", title: "Self-hosted HTML5 file" }
+      : activeUrl.startsWith("http://") || activeUrl.startsWith("https://")
+        ? { label: "UV Proxy", title: "Routed through Ultraviolet proxy" }
+        : null;
 
   const triggerReload = () => {
     setSpinning(true);
@@ -131,6 +141,15 @@ export default function AddressBar({
           className="flex-1 bg-transparent text-[12px] text-white/90 placeholder:text-white/35 outline-none"
         />
 
+        {!focused && routeBadge && (
+          <span
+            title={routeBadge.title}
+            className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-mono uppercase tracking-wider bg-white/[0.06] border border-white/10 text-white/60 shrink-0"
+          >
+            {routeBadge.label}
+          </span>
+        )}
+
         <AnimatePresence>
           {focused && suggestions.length > 0 && (
             <motion.div
@@ -150,6 +169,10 @@ export default function AddressBar({
           )}
         </AnimatePresence>
       </motion.div>
+
+      {showMusicPill && (
+        <AddressBarMusicPill onOpenHub={() => onNavigate("cinder://music")} />
+      )}
 
       <div className="relative shrink-0" ref={menuRef}>
         <motion.button whileTap={{ scale: 0.9 }} onClick={() => setMenuOpen((o) => !o)} className="p-1.5 rounded-lg hover:bg-white/5 text-white/75" title="Menu"><MoreVertical size={14} /></motion.button>
@@ -178,6 +201,9 @@ export default function AddressBar({
               </div>
               <div className="h-px bg-white/10 my-1 mx-3" />
               {[
+                { label: "Game Stores", icon: Gamepad2, url: "cinder://games" },
+                { label: "Music & Radio", icon: Music2, url: "cinder://music" },
+                { label: "Admin Dashboard", icon: Shield, url: "cinder://admin" },
                 { label: "Appearance & Settings", icon: Settings, url: "cinder://settings" },
                 { label: "Userscripts & Extensions", icon: Puzzle, url: "cinder://extensions" },
                 { label: "History", icon: History, url: "cinder://history" },

@@ -1,0 +1,35 @@
+[
+  {
+    "id": "web-classics",
+    "name": "Web Classics",
+    "description": "Curated 3D, arcade, racing, and multiplayer web games launched via Cinder proxy.",
+    "accent": "#38bdf8",
+    "badge": "Web",
+    "type": "web",
+    "sourceUrl": "",
+    "htmlBaseUrl": "",
+    "coverBaseUrl": ""
+  },
+  {
+    "id": "gnmath",
+    "name": "GN-Math",
+    "description": "GN-Math style HTML game store — sync a zones.json manifest or upload .html files in Admin.",
+    "accent": "#c084fc",
+    "badge": "Library",
+    "type": "html",
+    "sourceUrl": "",
+    "htmlBaseUrl": "",
+    "coverBaseUrl": ""
+  },
+  {
+    "id": "truffled",
+    "name": "Truffled",
+    "description": "Truffled style game library — import JSON manifests or upload .html games in Admin.",
+    "accent": "#34d399",
+    "badge": "Library",
+    "type": "html",
+    "sourceUrl": "",
+    "htmlBaseUrl": "",
+    "coverBaseUrl": ""
+  }
+]

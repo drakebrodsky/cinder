@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Snake</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(ellipse 80% 55% at 50% -10%, rgba(52, 211, 153, 0.16), transparent 65%), #040d0a;
+      color: #fff; font-family: system-ui, sans-serif; gap: 14px; padding: 16px;
+    }
+    .hud { width: min(480px, 100%); display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 24px; font-weight: 800; color: #34d399; }
+    .stats { display: flex; gap: 10px; font-size: 13px; font-family: monospace; }
+    .stats span { background: rgba(255,255,255,0.06); border: 1px solid rgba(52,211,153,0.22); padding: 6px 10px; border-radius: 10px; }
+    canvas {
+      width: min(480px, 92vw); height: min(480px, 92vw); border-radius: 16px;
+      border: 1px solid rgba(52,211,153,0.28); background: rgba(0,0,0,0.65);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5), 0 0 35px rgba(52,211,153,0.1);
+    }
+    .foot { font-size: 12px; opacity: .6; display: flex; gap: 16px; align-items: center; }
+    button { background: #34d399; color: #040d0a; border: 0; padding: 7px 14px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <h1>NEON SNAKE</h1>
+    <div class="stats">
+      <span>SCORE <b id="s">0</b></span>
+      <span>BEST <b id="b">0</b></span>
+    </div>
+  </div>
+  <canvas id="c" width="480" height="480"></canvas>
+  <div class="foot">
+    <span>Arrows / WASD to steer • Space to restart</span>
+    <button id="btn">Restart</button>
+  </div>
+  <script>
+    const c = document.getElementById("c"), ctx = c.getContext("2d");
+    const sEl = document.getElementById("s"), bEl = document.getElementById("b");
+    const N = 24, SZ = 480 / N;
+    let snake, dir, nextDir, food, score, alive, best = Number(localStorage.getItem("cinder-snake-best") || 0);
+    let last = 0;
+
+    function reset() {
+      snake = [{ x: 12, y: 12 }, { x: 11, y: 12 }, { x: 10, y: 12 }];
+      dir = nextDir = { x: 1, y: 0 };
+      score = 0; alive = true;
+      placeFood();
+      sEl.textContent = 0; bEl.textContent = best;
+    }
+    function placeFood() {
+      do {
+        food = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) };
+      } while (snake.some((p) => p.x === food.x && p.y === food.y));
+    }
+    function step() {
+      if (!alive) return;
+      dir = nextDir;
+      const head = { x: (snake[0].x + dir.x + N) % N, y: (snake[0].y + dir.y + N) % N };
+      if (snake.some((p) => p.x === head.x && p.y === head.y)) { alive = false; return; }
+      snake.unshift(head);
+      if (head.x === food.x && head.y === food.y) {
+        score += 10;
+        sEl.textContent = score;
+        if (score > best) { best = score; localStorage.setItem("cinder-snake-best", best); bEl.textContent = best; }
+        placeFood();
+      } else snake.pop();
+    }
+    function draw(ts) {
+      const speed = Math.max(55, 115 - Math.floor(score / 40) * 6);
+      if (ts - last >= speed) { last = ts; step(); }
+      ctx.fillStyle = "rgba(4, 13, 10, 0.9)";
+      ctx.fillRect(0, 0, 480, 480);
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.05)";
+      for (let i = 0; i <= N; i++) {
+        ctx.beginPath(); ctx.moveTo(i * SZ, 0); ctx.lineTo(i * SZ, 480); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * SZ); ctx.lineTo(480, i * SZ); ctx.stroke();
+      }
+      ctx.shadowBlur = 16; ctx.shadowColor = "#fb923c"; ctx.fillStyle = "#fb923c";
+      ctx.beginPath(); ctx.arc(food.x * SZ + SZ / 2, food.y * SZ + SZ / 2, SZ * 0.36, 0, Math.PI * 2); ctx.fill();
+      snake.forEach((p, i) => {
+        ctx.shadowBlur = i === 0 ? 16 : 6;
+        ctx.shadowColor = "#34d399";
+        ctx.fillStyle = i === 0 ? "#6ee7b7" : `rgba(52, 211, 153, ${Math.max(0.35, 1 - i * 0.025)})`;
+        ctx.beginPath(); ctx.roundRect(p.x * SZ + 2, p.y * SZ + 2, SZ - 4, SZ - 4, 5); ctx.fill();
+      });
+      ctx.shadowBlur = 0;
+      if (!alive) {
+        ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(0, 0, 480, 480);
+        ctx.fillStyle = "#fff"; ctx.font = "bold 28px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("GAME OVER", 240, 228);
+        ctx.font = "14px monospace"; ctx.fillStyle = "#34d399";
+        ctx.fillText("Press Space to play again", 240, 260);
+      }
+      requestAnimationFrame(draw);
+    }
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === " ") { e.preventDefault(); reset(); return; }
+      if ((k === "arrowup" || k === "w") && dir.y !== 1) nextDir = { x: 0, y: -1 };
+      if ((k === "arrowdown" || k === "s") && dir.y !== -1) nextDir = { x: 0, y: 1 };
+      if ((k === "arrowleft" || k === "a") && dir.x !== 1) nextDir = { x: -1, y: 0 };
+      if ((k === "arrowright" || k === "d") && dir.x !== -1) nextDir = { x: 1, y: 0 };
+    });
+    document.getElementById("btn").onclick = reset;
+    reset(); requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
